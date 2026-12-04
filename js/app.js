@@ -14,7 +14,8 @@ import {
   searchBible
 } from './api.js';
 
-const PREFS_KEY = 'btx_biblia_prefs_v1';
+const PREFS_KEY = 'btx_biblia_prefs_v2';
+const PREV_PREFS_KEY = 'btx_biblia_prefs_v1';
 const CATALOG_CACHE_KEY = 'btx_biblia_catalog_v1';
 
 const defaultPrefs = {
@@ -24,7 +25,7 @@ const defaultPrefs = {
   versionB: 'KJV',
   compareMode: false,
   compareLayout: 'stacked',
-  theme: 'light',
+  theme: 'dark',
   font: 'serif',
   fontSize: 18,
   showVerseNums: true
@@ -43,6 +44,7 @@ const state = {
   bookPickerFilterTestament: 'ALL',
   libraryLangFilter: 'es',
   searchTestament: 'ALL',
+  searchSelectedBookId: 19,
   selectedVerseAction: null,
   deferredInstallPrompt: null,
   downloadingSet: new Set()
@@ -53,7 +55,16 @@ const el = {};
 function loadPrefs() {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    return raw ? { ...defaultPrefs, ...JSON.parse(raw) } : { ...defaultPrefs };
+    if (raw) {
+      return { ...defaultPrefs, ...JSON.parse(raw) };
+    }
+    const legacyRaw = localStorage.getItem(PREV_PREFS_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw);
+      const migratedTheme = legacy.theme === 'light' || !legacy.theme ? 'dark' : legacy.theme;
+      return { ...defaultPrefs, ...legacy, theme: migratedTheme };
+    }
+    return { ...defaultPrefs };
   } catch {
     return { ...defaultPrefs };
   }
@@ -76,6 +87,9 @@ function cacheDom() {
     'reader-container', 'btn-prev-chapter', 'btn-next-chapter', 'chapter-source-tag',
     'search-form', 'search-input', 'btn-clear-search', 'search-version-select',
     'search-exact-word', 'search-status', 'search-results',
+    'search-books-explorer', 'search-books-count', 'search-books-options',
+    'search-chapters-panel', 'search-selected-book-label', 'search-chapters-count',
+    'search-chapters-circles',
     'btn-pwa-install', 'btn-load-catalog', 'versions-manager-list',
     'input-import-json', 'bookmarks-list',
     'modal-book', 'book-step', 'chapter-step', 'book-filter-input',
@@ -115,12 +129,12 @@ function applyAppearance() {
   document.documentElement.style.setProperty('--reader-size', `${fontSize}px`);
 
   const themeColors = {
-    light: '#1e3a5f',
-    sepia: '#7c4a1e',
-    dark: '#0f172a',
+    light: '#1d4ed8',
+    sepia: '#b45309',
+    dark: '#0b1324',
     oled: '#000000'
   };
-  el['meta-theme-color'].setAttribute('content', themeColors[theme] || '#1e3a5f');
+  el['meta-theme-color'].setAttribute('content', themeColors[theme] || '#0b1324');
   el['font-size-label'].textContent = `${fontSize}px`;
   el['toggle-verse-nums'].checked = showVerseNums;
   el['reader-container'].classList.toggle('hide-verse-nums', !showVerseNums);
@@ -380,6 +394,12 @@ function switchView(viewName) {
   document.querySelectorAll('.nav-tab').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === viewName);
   });
+  if (viewName === 'search') {
+    if (!state.searchSelectedBookId) {
+      state.searchSelectedBookId = state.prefs.book;
+    }
+    renderSearchExplorer();
+  }
   if (viewName === 'library') {
     renderVersionsManager();
     renderBookmarksList();
@@ -541,6 +561,84 @@ async function openVerseActionModal(verseNum) {
   el['btn-verse-bookmark'].textContent = isSaved ? '🗑️ Quitar guardado' : '🔖 Guardar';
 
   openModal('modal-verse');
+}
+
+function renderSearchExplorer() {
+  const explorer = el['search-books-explorer'];
+  if (!explorer) return;
+
+  const rawQuery = el['search-input'].value.trim();
+  const refMatch = rawQuery.match(/^([1-3]?\s?[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+?)(?:\s+(\d+)(?:[:.]\d+)?)?$/);
+  const bookQuery = refMatch ? normalizeText(refMatch[1]) : normalizeText(rawQuery);
+  const typedChapter = refMatch && refMatch[2] ? Number(refMatch[2]) : null;
+
+  const matchingBooks = BIBLE_BOOKS.filter((b) => {
+    if (state.searchTestament !== 'ALL' && b.testament !== state.searchTestament) return false;
+    if (!bookQuery) return true;
+    return (
+      normalizeText(b.nameEs).includes(bookQuery) ||
+      normalizeText(b.nameEn).includes(bookQuery) ||
+      normalizeText(b.abbr).includes(bookQuery)
+    );
+  });
+
+  if (rawQuery && matchingBooks.length === 0) {
+    explorer.classList.add('hidden');
+    return;
+  }
+  explorer.classList.remove('hidden');
+
+  if (!matchingBooks.some((b) => b.id === state.searchSelectedBookId)) {
+    state.searchSelectedBookId = matchingBooks[0].id;
+  }
+
+  el['search-books-count'].textContent = `${matchingBooks.length} libros`;
+
+  const optionsEl = el['search-books-options'];
+  optionsEl.innerHTML = '';
+  const booksFrag = document.createDocumentFragment();
+  for (const b of matchingBooks) {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = `search-book-pill ${b.id === state.searchSelectedBookId ? 'active' : ''}`;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = b.nameEs;
+    const countSpan = document.createElement('span');
+    countSpan.className = 'pill-count';
+    countSpan.textContent = String(b.chapters);
+
+    pill.append(nameSpan, countSpan);
+    pill.addEventListener('click', () => {
+      state.searchSelectedBookId = b.id;
+      renderSearchExplorer();
+    });
+    booksFrag.appendChild(pill);
+  }
+  optionsEl.appendChild(booksFrag);
+
+  const selectedBook = getBookById(state.searchSelectedBookId);
+  el['search-selected-book-label'].textContent = `Capítulos de ${selectedBook.nameEs}`;
+  el['search-chapters-count'].textContent = `${selectedBook.chapters} cap.`;
+
+  const circlesEl = el['search-chapters-circles'];
+  circlesEl.innerHTML = '';
+  const chapFrag = document.createDocumentFragment();
+  for (let c = 1; c <= selectedBook.chapters; c++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isCurrent =
+      (typedChapter && typedChapter === c) ||
+      (!typedChapter && selectedBook.id === state.prefs.book && c === state.prefs.chapter);
+    btn.className = `chap-circle-btn ${isCurrent ? 'current' : ''}`;
+    btn.textContent = String(c);
+    btn.setAttribute('aria-label', `${selectedBook.nameEs} capítulo ${c}`);
+    btn.addEventListener('click', () => {
+      goToLocation(selectedBook.id, c);
+    });
+    chapFrag.appendChild(btn);
+  }
+  circlesEl.appendChild(chapFrag);
 }
 
 /* ---------- SEARCH ---------- */
@@ -1031,18 +1129,21 @@ function bindEvents() {
   el['search-form'].addEventListener('submit', handleSearchSubmit);
   el['search-input'].addEventListener('input', () => {
     el['btn-clear-search'].classList.toggle('hidden', !el['search-input'].value);
+    renderSearchExplorer();
   });
   el['btn-clear-search'].addEventListener('click', () => {
     el['search-input'].value = '';
     el['btn-clear-search'].classList.add('hidden');
     el['search-status'].textContent = '';
     el['search-results'].innerHTML = '';
+    renderSearchExplorer();
   });
   document.querySelectorAll('#view-search .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#view-search .seg-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       state.searchTestament = btn.dataset.testament;
+      renderSearchExplorer();
     });
   });
 

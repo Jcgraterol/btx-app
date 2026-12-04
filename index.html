@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="light" data-font="serif">
+<html lang="es" data-theme="dark" data-font="serif">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#1e3a5f" id="meta-theme-color" />
+  <meta name="theme-color" content="#0b1324" id="meta-theme-color" />
   <meta name="description" content="App sencilla para leer, comparar y buscar la Biblia en varias versiones para Android y iPhone." />
 
   <!-- iOS / iPhone PWA Support -->
@@ -90,7 +90,7 @@
               <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
               </svg>
-              <input id="search-input" type="search" placeholder="Palabra o frase (ej. pastor, amor, fe...)" autocomplete="off" />
+              <input id="search-input" type="search" placeholder="Libro, referencia o palabra (ej. Salmos, Juan 3:16, amor...)" autocomplete="off" />
               <button id="btn-clear-search" type="button" class="clear-input hidden" aria-label="Limpiar búsqueda">✕</button>
             </div>
             <button type="submit" class="btn-primary">Buscar</button>
@@ -113,10 +113,26 @@
           </div>
         </div>
 
+        <div id="search-books-explorer" class="search-books-explorer">
+          <div class="explorer-head">
+            <span class="explorer-title">Libros de la Biblia</span>
+            <span id="search-books-count" class="badge">66 libros</span>
+          </div>
+          <div id="search-books-options" class="search-books-options"></div>
+
+          <div id="search-chapters-panel" class="search-chapters-panel">
+            <div class="explorer-head">
+              <span id="search-selected-book-label" class="explorer-title">Capítulos de Salmos</span>
+              <span id="search-chapters-count" class="badge badge-accent">150 cap.</span>
+            </div>
+            <div id="search-chapters-circles" class="chapters-circles-grid"></div>
+          </div>
+        </div>
+
         <div id="search-status" class="search-status"></div>
         <div id="search-results" class="search-results">
           <div class="empty-state">
-            <p>Escribe una palabra clave para buscar versículos.</p>
+            <p>Elige un libro y toca un círculo con el número de capítulo, o busca una palabra arriba.</p>
             <p class="muted">Funciona con internet (cualquier versión) y sin internet en versiones descargadas.</p>
           </div>
         </div>
@@ -261,10 +277,10 @@
         <div class="setting-row">
           <span>Tema</span>
           <div class="theme-pills">
-            <button type="button" class="theme-dot" data-theme-choice="light">Claro</button>
+            <button type="button" class="theme-dot" data-theme-choice="dark">Azul Noche</button>
+            <button type="button" class="theme-dot" data-theme-choice="oled">Negro OLED</button>
             <button type="button" class="theme-dot" data-theme-choice="sepia">Sepia</button>
-            <button type="button" class="theme-dot" data-theme-choice="dark">Oscuro</button>
-            <button type="button" class="theme-dot" data-theme-choice="oled">OLED</button>
+            <button type="button" class="theme-dot" data-theme-choice="light">Suave</button>
           </div>
         </div>
         <div class="setting-row">
