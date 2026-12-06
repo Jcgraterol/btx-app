@@ -1,3 +1,5 @@
+import { hasHebrew, transliterateHebrew } from './hebrew.js';
+
 // IndexedDB persistence for cached chapters, full offline translations, bookmarks, and preferences
 const DB_NAME = 'btx-biblia-db';
 const DB_VERSION = 1;
@@ -161,12 +163,20 @@ export async function searchOfflineVerses(translation, normalizedQuery, testamen
     return true;
   };
 
+  const isLatinQuery = /^[a-z0-9\s'-]+$/i.test(normalizedQuery);
+
   const matchText = (plain) => {
     const norm = plain
       .toLowerCase()
       .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-    return terms.every((t) => norm.includes(t));
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\u0591-\u05c7]/g, '');
+    if (terms.every((t) => norm.includes(t))) return true;
+    if (isLatinQuery && hasHebrew(plain)) {
+      const translit = transliterateHebrew(plain, 'es').toLowerCase();
+      return terms.every((t) => translit.includes(t));
+    }
+    return false;
   };
 
   // Search full translation if downloaded

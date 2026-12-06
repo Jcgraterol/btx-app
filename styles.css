@@ -234,6 +234,14 @@ html, body {
   font-weight: 700;
 }
 
+.header-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .compare-controls {
   display: flex;
   gap: 6px;
@@ -292,6 +300,47 @@ html, body {
 
 .hide-verse-nums .verse-num {
   display: none;
+}
+
+/* Hebrew & Transliteration */
+.hebrew-verse-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hebrew-text {
+  font-family: 'SBL Hebrew', 'Ezra SIL', 'Noto Serif Hebrew', 'Times New Roman', serif;
+  font-size: 1.24em;
+  line-height: 1.85;
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: isolate;
+  flex: 1;
+}
+
+.translit-text {
+  font-family: var(--ui-font);
+  font-size: 0.84em;
+  line-height: 1.5;
+  color: var(--text-muted);
+  font-style: italic;
+  margin-top: 5px;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent-soft);
+  direction: ltr;
+  text-align: left;
+}
+
+.compare-col.is-hebrew .hebrew-text {
+  font-size: 1.18em;
+  line-height: 1.8;
+}
+
+.version-filter-row.compact {
+  width: 100%;
+  margin: 2px 0 0;
 }
 
 /* Compare Mode Verses */
@@ -1061,7 +1110,7 @@ mark {
   padding: 10px 12px;
   border-radius: 10px;
   margin: 0 0 14px;
-  max-height: 110px;
+  max-height: 145px;
   overflow-y: auto;
 }
 .verse-actions-grid {

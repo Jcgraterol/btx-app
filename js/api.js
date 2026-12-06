@@ -83,31 +83,63 @@ async function fetchFromFallbackApi(translation, book, chapter) {
     }
   }
 
+  // Fallback 3: GetBible API v2 for Hebrew WLC (codex)
+  if (slugLower === 'wlc' && Number(book) <= 39) {
+    try {
+      const url = `https://api.getbible.net/v2/codex/${Number(book)}/${Number(chapter)}.json`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json.verses) && json.verses.length > 0) {
+          return json.verses
+            .map((v) => ({
+              verse: Number(v.verse),
+              text: stripHtml(v.text)
+            }))
+            .filter((v) => v.verse > 0 && v.text.length > 0)
+            .sort((a, b) => a.verse - b.verse);
+        }
+      }
+    } catch {
+      // ignore and throw below
+    }
+  }
+
   throw new Error('No se pudo obtener el capítulo');
 }
 
 export async function getChapter(translation, book, chapter) {
+  const bNum = Number(book);
+  const resolved = translation === 'HEB' ? (bNum <= 39 ? 'WLC' : 'DHNT') : translation;
+
+  if (resolved === 'WLC' && bNum > 39) {
+    throw new Error('WLC contiene solo el Antiguo Testamento. Selecciona HEB o DHNT para el Nuevo Testamento.');
+  }
+  if (resolved === 'DHNT' && bNum <= 39) {
+    throw new Error('DHNT contiene solo el Nuevo Testamento. Selecciona HEB o WLC para el Antiguo Testamento.');
+  }
+
   // 1. Check IndexedDB (full offline version or previously cached chapter)
-  const cached = await getCachedChapter(translation, book, chapter);
+  const cached = await getCachedChapter(resolved, book, chapter);
   if (cached) {
     return cached;
   }
 
   // 2. Check built-in starter public-domain chapters
-  const starter = getStarterChapter(translation, book, chapter);
+  const starter = getStarterChapter(resolved, book, chapter);
   if (starter && !navigator.onLine) {
     return { verses: starter, source: 'starter' };
   }
 
   // 3. Try online APIs
   try {
-    const verses = await fetchFromBolls(translation, book, chapter);
-    await saveCachedChapter(translation, book, chapter, verses);
+    const verses = await fetchFromBolls(resolved, book, chapter);
+    await saveCachedChapter(resolved, book, chapter, verses);
     return { verses, source: 'online' };
   } catch (bollsErr) {
     try {
-      const verses = await fetchFromFallbackApi(translation, book, chapter);
-      await saveCachedChapter(translation, book, chapter, verses);
+      const verses = await fetchFromFallbackApi(resolved, book, chapter);
+      await saveCachedChapter(resolved, book, chapter, verses);
       return { verses, source: 'online-fallback' };
     } catch {
       if (starter) {
@@ -152,6 +184,31 @@ export async function fetchBollsCatalog() {
 }
 
 export async function downloadTranslationOffline(meta, onProgress) {
+  if (meta.short_name === 'HEB') {
+    const wlcCount = await downloadTranslationOffline(
+      {
+        short_name: 'WLC',
+        full_name: 'Hebreo Antiguo Testamento (Westminster Leningrad Codex)',
+        language: 'he'
+      },
+      (pct, msg) => {
+        if (onProgress) onProgress(Math.round(pct * 0.65), `AT (WLC): ${msg}`);
+      }
+    );
+    const dhntCount = await downloadTranslationOffline(
+      {
+        short_name: 'DHNT',
+        full_name: 'Hebreo Nuevo Testamento (Delitzsch 1877/1998)',
+        language: 'he'
+      },
+      (pct, msg) => {
+        if (onProgress) onProgress(65 + Math.round(pct * 0.35), `NT (DHNT): ${msg}`);
+      }
+    );
+    if (onProgress) onProgress(100, '¡Hebreo completo listo sin internet!');
+    return wlcCount + dhntCount;
+  }
+
   const url = `${BOLLS_BASE}/static/translations/${encodeURIComponent(meta.short_name)}.json`;
   const res = await fetch(url);
   if (!res.ok) {
@@ -266,6 +323,29 @@ export async function importLocalBibleFile(file, shortName, fullName, onProgress
 export async function searchBible(translation, query, testamentFilter = 'ALL', options = {}) {
   const trimmed = (query || '').trim();
   if (!trimmed) return { results: [], mode: 'empty', total: 0 };
+
+  if (translation === 'HEB') {
+    if (testamentFilter === 'NT') {
+      return searchBible('DHNT', query, testamentFilter, options);
+    }
+    if (testamentFilter === 'AT') {
+      return searchBible('WLC', query, testamentFilter, options);
+    }
+    const atRes = await searchBible('WLC', query, 'AT', options);
+    const ntRes = await searchBible('DHNT', query, 'NT', options);
+    const merged = [...atRes.results, ...ntRes.results].slice(0, 80);
+    const mode =
+      atRes.mode === 'offline-full' && ntRes.mode === 'offline-full'
+        ? 'offline-full'
+        : atRes.mode === 'online' || ntRes.mode === 'online'
+        ? 'online'
+        : 'offline-cache';
+    return {
+      results: merged,
+      mode,
+      total: (atRes.total || 0) + (ntRes.total || 0)
+    };
+  }
 
   const normQuery = normalizeText(trimmed);
 

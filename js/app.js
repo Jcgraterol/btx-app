@@ -13,6 +13,7 @@ import {
   importLocalBibleFile,
   searchBible
 } from './api.js';
+import { cleanHebrewDisplay, hasHebrew, isHebrewVersion, transliterateHebrew } from './hebrew.js';
 
 const PREFS_KEY = 'btx_biblia_prefs_v2';
 const PREV_PREFS_KEY = 'btx_biblia_prefs_v1';
@@ -22,13 +23,15 @@ const defaultPrefs = {
   book: 19,
   chapter: 23,
   versionA: 'RV1909',
-  versionB: 'KJV',
+  versionB: 'HEB',
   compareMode: false,
   compareLayout: 'stacked',
   theme: 'dark',
   font: 'serif',
   fontSize: 18,
-  showVerseNums: true
+  showVerseNums: true,
+  showTranslit: true,
+  translitStyle: 'es'
 };
 
 const state = {
@@ -39,8 +42,10 @@ const state = {
   bookmarks: new Map(),
   activeChapterA: [],
   activeChapterB: [],
+  activeChapterBError: '',
   pendingHighlightVerse: null,
   versionPickerTarget: 'A',
+  versionPickerLangFilter: 'all',
   bookPickerFilterTestament: 'ALL',
   libraryLangFilter: 'es',
   searchTestament: 'ALL',
@@ -84,6 +89,7 @@ function cacheDom() {
     'btn-version-b', 'label-version-b', 'btn-compare-toggle', 'btn-settings',
     'status-banner', 'main-scroll', 'chapter-testament-badge', 'chapter-title',
     'compare-layout-controls', 'btn-layout-stacked', 'btn-layout-parallel',
+    'btn-toggle-translit',
     'reader-container', 'btn-prev-chapter', 'btn-next-chapter', 'chapter-source-tag',
     'search-form', 'search-input', 'btn-clear-search', 'search-version-select',
     'search-exact-word', 'search-status', 'search-results',
@@ -95,8 +101,8 @@ function cacheDom() {
     'modal-book', 'book-step', 'chapter-step', 'book-filter-input',
     'book-testament-tabs', 'books-grid', 'btn-back-to-books', 'selected-book-name',
     'chapters-grid', 'modal-version', 'modal-version-title', 'version-filter-input',
-    'version-picker-list', 'modal-settings', 'font-size-label', 'btn-font-dec',
-    'btn-font-inc', 'toggle-verse-nums', 'modal-verse', 'verse-action-ref',
+    'modal-version-lang-tabs', 'version-picker-list', 'modal-settings', 'font-size-label', 'btn-font-dec',
+    'btn-font-inc', 'toggle-verse-nums', 'toggle-translit', 'modal-verse', 'verse-action-ref',
     'verse-action-preview', 'btn-verse-copy', 'btn-verse-copy-both',
     'btn-verse-share', 'btn-verse-bookmark', 'toast', 'meta-theme-color'
   ];
@@ -123,7 +129,7 @@ function escapeHtml(str) {
 }
 
 function applyAppearance() {
-  const { theme, font, fontSize, showVerseNums, compareMode, compareLayout } = state.prefs;
+  const { theme, font, fontSize, showVerseNums, showTranslit, translitStyle, compareMode, compareLayout } = state.prefs;
   document.documentElement.setAttribute('data-theme', theme);
   document.documentElement.setAttribute('data-font', font);
   document.documentElement.style.setProperty('--reader-size', `${fontSize}px`);
@@ -137,6 +143,8 @@ function applyAppearance() {
   el['meta-theme-color'].setAttribute('content', themeColors[theme] || '#0b1324');
   el['font-size-label'].textContent = `${fontSize}px`;
   el['toggle-verse-nums'].checked = showVerseNums;
+  if (el['toggle-translit']) el['toggle-translit'].checked = showTranslit;
+  if (el['btn-toggle-translit']) el['btn-toggle-translit'].classList.toggle('active', showTranslit);
   el['reader-container'].classList.toggle('hide-verse-nums', !showVerseNums);
 
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
@@ -144,6 +152,9 @@ function applyAppearance() {
   });
   document.querySelectorAll('[data-font-choice]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.fontChoice === font);
+  });
+  document.querySelectorAll('[data-translit-style]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.translitStyle === translitStyle);
   });
 
   el['btn-compare-toggle'].setAttribute('aria-pressed', String(compareMode));
@@ -199,8 +210,64 @@ async function refreshOfflineAndBookmarks() {
   renderBookmarksList();
 }
 
+function getOfflineMeta(shortName) {
+  if (shortName === 'HEB') {
+    const wlc = state.offlineMap.get('WLC');
+    const dhnt = state.offlineMap.get('DHNT');
+    if (wlc && dhnt) {
+      return {
+        short_name: 'HEB',
+        full_name: 'Hebreo Bíblico Completo',
+        language: 'he',
+        count: (wlc.count || 0) + (dhnt.count || 0)
+      };
+    }
+    return null;
+  }
+  return state.offlineMap.get(shortName) || null;
+}
+
+function matchesLangFilter(v, filter) {
+  if (filter === 'offline') return Boolean(getOfflineMeta(v.short_name));
+  if (filter === 'es') {
+    return v.language === 'es' || normalizeText(v.language).includes('espanol') || normalizeText(v.language).includes('spanish');
+  }
+  if (filter === 'en') {
+    return v.language === 'en' || normalizeText(v.language).includes('english');
+  }
+  if (filter === 'he') {
+    return isHebrewVersion(v.short_name, [v]) || v.language === 'he' || normalizeText(v.language).includes('hebr') || v.dir === 'rtl';
+  }
+  return true;
+}
+
 function bookmarkKey(book, chapter, verse) {
   return `${book}:${chapter}:${verse}`;
+}
+
+function createVerseContentFragment(rawText) {
+  const frag = document.createDocumentFragment();
+  if (hasHebrew(rawText)) {
+    const hebEl = document.createElement('div');
+    hebEl.className = 'hebrew-text';
+    hebEl.dir = 'rtl';
+    hebEl.lang = 'he';
+    hebEl.textContent = cleanHebrewDisplay(rawText);
+    frag.appendChild(hebEl);
+
+    if (state.prefs.showTranslit) {
+      const trEl = document.createElement('div');
+      trEl.className = 'translit-text';
+      trEl.dir = 'ltr';
+      trEl.textContent = transliterateHebrew(rawText, state.prefs.translitStyle);
+      frag.appendChild(trEl);
+    }
+  } else {
+    const txtEl = document.createElement('div');
+    txtEl.textContent = rawText;
+    frag.appendChild(txtEl);
+  }
+  return frag;
 }
 
 async function loadCurrentChapter() {
@@ -212,6 +279,7 @@ async function loadCurrentChapter() {
   el['btn-next-chapter'].disabled = book === 66 && chapter === bookObj.chapters;
 
   el['reader-container'].innerHTML = '<div class="loading-box">Cargando capítulo...</div>';
+  state.activeChapterBError = '';
 
   try {
     const resA = await getChapter(versionA, book, chapter);
@@ -222,8 +290,9 @@ async function loadCurrentChapter() {
       try {
         resB = await getChapter(versionB, book, chapter);
         state.activeChapterB = resB.verses;
-      } catch {
+      } catch (errB) {
         state.activeChapterB = [];
+        state.activeChapterBError = errB?.message || '';
       }
     } else {
       state.activeChapterB = [];
@@ -242,6 +311,7 @@ async function loadCurrentChapter() {
   } catch (err) {
     state.activeChapterA = [];
     state.activeChapterB = [];
+    el['btn-toggle-translit'].classList.add('hidden');
     const box = document.createElement('div');
     box.className = 'empty-state';
     const p1 = document.createElement('p');
@@ -262,14 +332,20 @@ function renderChapterVerses() {
   const container = el['reader-container'];
   container.innerHTML = '';
 
+  const hasAnyHebrew =
+    state.activeChapterA.some((v) => hasHebrew(v.text)) ||
+    (compareMode && state.activeChapterB.some((v) => hasHebrew(v.text)));
+  el['btn-toggle-translit'].classList.toggle('hidden', !hasAnyHebrew);
+
   if (!state.activeChapterA.length) return;
 
   const frag = document.createDocumentFragment();
 
   if (!compareMode) {
     for (const v of state.activeChapterA) {
+      const isHeb = hasHebrew(v.text);
       const row = document.createElement('div');
-      row.className = 'verse-row';
+      row.className = `verse-row${isHeb ? ' is-hebrew' : ''}`;
       row.dataset.verse = String(v.verse);
       if (state.bookmarks.has(bookmarkKey(book, chapter, v.verse))) {
         row.classList.add('bookmarked');
@@ -279,10 +355,30 @@ function renderChapterVerses() {
       num.className = 'verse-num';
       num.textContent = String(v.verse);
 
-      const txt = document.createElement('span');
-      txt.textContent = v.text;
+      if (isHeb) {
+        const line = document.createElement('div');
+        line.className = 'hebrew-verse-header';
+        const hebEl = document.createElement('div');
+        hebEl.className = 'hebrew-text';
+        hebEl.dir = 'rtl';
+        hebEl.lang = 'he';
+        hebEl.textContent = cleanHebrewDisplay(v.text);
+        line.append(num, hebEl);
+        row.appendChild(line);
 
-      row.append(num, txt);
+        if (state.prefs.showTranslit) {
+          const trEl = document.createElement('div');
+          trEl.className = 'translit-text';
+          trEl.dir = 'ltr';
+          trEl.textContent = transliterateHebrew(v.text, state.prefs.translitStyle);
+          row.appendChild(trEl);
+        }
+      } else {
+        const txt = document.createElement('span');
+        txt.textContent = v.text;
+        row.append(num, txt);
+      }
+
       row.addEventListener('click', () => openVerseActionModal(v.verse));
       frag.appendChild(row);
     }
@@ -313,23 +409,26 @@ function renderChapterVerses() {
       const grid = document.createElement('div');
       grid.className = `compare-grid ${compareLayout === 'parallel' ? 'parallel' : ''}`;
 
+      const textA = mapA.get(vNum) || '—';
       const colA = document.createElement('div');
-      colA.className = 'compare-col primary';
+      colA.className = `compare-col primary${hasHebrew(textA) ? ' is-hebrew' : ''}`;
       const tagA = document.createElement('div');
       tagA.className = 'version-tag';
-      tagA.textContent = versionA;
-      const pA = document.createElement('div');
-      pA.textContent = mapA.get(vNum) || '—';
-      colA.append(tagA, pA);
+      tagA.textContent = hasHebrew(textA) ? `${versionA} · Hebreo` : versionA;
+      colA.append(tagA, createVerseContentFragment(textA));
 
+      const fallbackBMsg = state.activeChapterBError
+        ? state.activeChapterBError
+        : navigator.onLine
+        ? 'No disponible en esta versión'
+        : 'Sin conexión';
+      const textB = mapB.get(vNum) || fallbackBMsg;
       const colB = document.createElement('div');
-      colB.className = 'compare-col';
+      colB.className = `compare-col${hasHebrew(textB) ? ' is-hebrew' : ''}`;
       const tagB = document.createElement('div');
       tagB.className = 'version-tag';
-      tagB.textContent = versionB;
-      const pB = document.createElement('div');
-      pB.textContent = mapB.get(vNum) || (navigator.onLine ? 'No disponible en esta versión' : 'Sin conexión');
-      colB.append(tagB, pB);
+      tagB.textContent = hasHebrew(textB) ? `${versionB} · Hebreo` : versionB;
+      colB.append(tagB, createVerseContentFragment(textB));
 
       grid.append(colA, colB);
       card.append(head, grid);
@@ -489,12 +588,14 @@ function openVersionPicker(target) {
 
 function renderVersionPickerList() {
   const q = normalizeText(el['version-filter-input'].value);
+  const langFilter = state.versionPickerLangFilter || 'all';
   const current =
     state.versionPickerTarget === 'A' ? state.prefs.versionA : state.prefs.versionB;
   const list = el['version-picker-list'];
   list.innerHTML = '';
 
   const filtered = state.versions.filter((v) => {
+    if (!matchesLangFilter(v, langFilter)) return false;
     if (!q) return true;
     return (
       normalizeText(v.short_name).includes(q) ||
@@ -502,6 +603,14 @@ function renderVersionPickerList() {
       normalizeText(v.language).includes(q)
     );
   });
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No se encontraron versiones con ese filtro.';
+    list.appendChild(empty);
+    return;
+  }
 
   for (const v of filtered) {
     const btn = document.createElement('button');
@@ -517,9 +626,13 @@ function renderVersionPickerList() {
     left.append(title, sub);
 
     const badge = document.createElement('span');
-    const isOffline = state.offlineMap.has(v.short_name);
+    const isOffline = Boolean(getOfflineMeta(v.short_name));
     badge.className = `badge ${isOffline ? 'badge-ok' : ''}`;
-    badge.textContent = isOffline ? 'Offline ✓' : 'Online';
+    badge.textContent = isOffline
+      ? 'Offline ✓'
+      : isHebrewVersion(v.short_name, [v])
+      ? 'Hebreo + Translit'
+      : 'Online';
 
     btn.append(left, badge);
     btn.addEventListener('click', () => {
@@ -537,7 +650,7 @@ function renderVersionPickerList() {
 }
 
 async function openVerseActionModal(verseNum) {
-  const { book, chapter, versionA, versionB, compareMode } = state.prefs;
+  const { book, chapter, versionA, compareMode, showTranslit, translitStyle } = state.prefs;
   const bookObj = getBookById(book);
   const vA = state.activeChapterA.find((x) => x.verse === verseNum);
   const vB = state.activeChapterB.find((x) => x.verse === verseNum);
@@ -553,7 +666,26 @@ async function openVerseActionModal(verseNum) {
   };
 
   el['verse-action-ref'].textContent = `${ref} (${versionA})`;
-  el['verse-action-preview'].textContent = vA ? vA.text : '';
+  const previewEl = el['verse-action-preview'];
+  previewEl.innerHTML = '';
+  if (vA && hasHebrew(vA.text)) {
+    const hebSpan = document.createElement('div');
+    hebSpan.className = 'hebrew-text';
+    hebSpan.dir = 'rtl';
+    hebSpan.lang = 'he';
+    hebSpan.textContent = cleanHebrewDisplay(vA.text);
+    previewEl.appendChild(hebSpan);
+    if (showTranslit) {
+      const trSpan = document.createElement('div');
+      trSpan.className = 'translit-text';
+      trSpan.dir = 'ltr';
+      trSpan.textContent = transliterateHebrew(vA.text, translitStyle);
+      previewEl.appendChild(trSpan);
+    }
+  } else {
+    previewEl.textContent = vA ? vA.text : '';
+  }
+
   el['btn-verse-copy-both'].classList.toggle('hidden', !compareMode || !vB);
 
   const key = bookmarkKey(book, chapter, verseNum);
@@ -649,7 +781,7 @@ function renderSearchVersionSelect() {
   for (const v of state.versions) {
     const opt = document.createElement('option');
     opt.value = v.short_name;
-    const isOff = state.offlineMap.has(v.short_name) ? ' (Offline)' : '';
+    const isOff = getOfflineMeta(v.short_name) ? ' (Offline)' : '';
     opt.textContent = `${v.short_name} — ${v.full_name}${isOff}`;
     select.appendChild(opt);
   }
@@ -750,9 +882,27 @@ async function handleSearchSubmit(event) {
 
       const textEl = document.createElement('p');
       textEl.className = 'search-result-text';
-      textEl.innerHTML = buildHighlightedSnippet(r.text, query);
+      if (hasHebrew(r.text)) {
+        textEl.classList.add('hebrew-text');
+        textEl.dir = 'rtl';
+        textEl.lang = 'he';
+        textEl.innerHTML = buildHighlightedSnippet(cleanHebrewDisplay(r.text), query);
+        card.append(refEl, textEl);
+        if (state.prefs.showTranslit) {
+          const trEl = document.createElement('p');
+          trEl.className = 'translit-text';
+          trEl.dir = 'ltr';
+          trEl.innerHTML = buildHighlightedSnippet(
+            transliterateHebrew(r.text, state.prefs.translitStyle),
+            query
+          );
+          card.appendChild(trEl);
+        }
+      } else {
+        textEl.innerHTML = buildHighlightedSnippet(r.text, query);
+        card.append(refEl, textEl);
+      }
 
-      card.append(refEl, textEl);
       card.addEventListener('click', () => {
         if (state.prefs.versionA !== r.translation) {
           state.prefs.versionA = r.translation;
@@ -775,17 +925,7 @@ function renderVersionsManager() {
   container.innerHTML = '';
 
   const filter = state.libraryLangFilter;
-  const filtered = state.versions.filter((v) => {
-    const isOff = state.offlineMap.has(v.short_name);
-    if (filter === 'offline') return isOff;
-    if (filter === 'es') {
-      return v.language === 'es' || normalizeText(v.language).includes('espanol') || normalizeText(v.language).includes('spanish');
-    }
-    if (filter === 'en') {
-      return v.language === 'en' || normalizeText(v.language).includes('english');
-    }
-    return true;
-  });
+  const filtered = state.versions.filter((v) => matchesLangFilter(v, filter));
 
   if (filtered.length === 0) {
     const empty = document.createElement('div');
@@ -811,7 +951,7 @@ function renderVersionsManager() {
     nameEl.textContent = v.short_name;
     title.appendChild(nameEl);
 
-    const offlineMeta = state.offlineMap.get(v.short_name);
+    const offlineMeta = getOfflineMeta(v.short_name);
     if (offlineMeta) {
       const badge = document.createElement('span');
       badge.className = 'badge badge-ok';
@@ -843,7 +983,12 @@ function renderVersionsManager() {
       delBtn.className = 'btn-outline-sm';
       delBtn.textContent = 'Eliminar';
       delBtn.addEventListener('click', async () => {
-        await deleteFullTranslation(v.short_name);
+        if (v.short_name === 'HEB') {
+          await deleteFullTranslation('WLC');
+          await deleteFullTranslation('DHNT');
+        } else {
+          await deleteFullTranslation(v.short_name);
+        }
         await refreshOfflineAndBookmarks();
         showToast(`${v.short_name} eliminada del almacenamiento offline.`);
       });
@@ -930,9 +1075,25 @@ function renderBookmarksList() {
       renderChapterVerses();
     });
 
-    const txt = document.createElement('p');
+    const txt = document.createElement('div');
     txt.className = 'bookmark-text';
-    txt.textContent = bm.text;
+    if (hasHebrew(bm.text)) {
+      const hebEl = document.createElement('div');
+      hebEl.className = 'hebrew-text';
+      hebEl.dir = 'rtl';
+      hebEl.lang = 'he';
+      hebEl.textContent = cleanHebrewDisplay(bm.text);
+      txt.appendChild(hebEl);
+      if (state.prefs.showTranslit) {
+        const trEl = document.createElement('div');
+        trEl.className = 'translit-text';
+        trEl.dir = 'ltr';
+        trEl.textContent = transliterateHebrew(bm.text, state.prefs.translitStyle);
+        txt.appendChild(trEl);
+      }
+    } else {
+      txt.textContent = bm.text;
+    }
     txt.addEventListener('click', () => goToLocation(bm.book, bm.chapter, bm.verse));
 
     top.append(refBtn, delBtn);
@@ -969,6 +1130,12 @@ function bindEvents() {
   });
   el['btn-layout-parallel'].addEventListener('click', () => {
     state.prefs.compareLayout = 'parallel';
+    savePrefs();
+    applyAppearance();
+    renderChapterVerses();
+  });
+  el['btn-toggle-translit'].addEventListener('click', () => {
+    state.prefs.showTranslit = !state.prefs.showTranslit;
     savePrefs();
     applyAppearance();
     renderChapterVerses();
@@ -1032,6 +1199,16 @@ function bindEvents() {
 
   // Version Picker
   el['version-filter-input'].addEventListener('input', renderVersionPickerList);
+  el['modal-version-lang-tabs'].querySelectorAll('[data-picker-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      el['modal-version-lang-tabs']
+        .querySelectorAll('[data-picker-lang]')
+        .forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.versionPickerLangFilter = btn.dataset.pickerLang;
+      renderVersionPickerList();
+    });
+  });
 
   // Settings
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
@@ -1063,12 +1240,38 @@ function bindEvents() {
     savePrefs();
     applyAppearance();
   });
+  el['toggle-translit'].addEventListener('change', (e) => {
+    state.prefs.showTranslit = e.target.checked;
+    savePrefs();
+    applyAppearance();
+    renderChapterVerses();
+  });
+  document.querySelectorAll('[data-translit-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.prefs.translitStyle = btn.dataset.translitStyle;
+      savePrefs();
+      applyAppearance();
+      renderChapterVerses();
+      renderBookmarksList();
+    });
+  });
+
+  const formatForShare = (rawText) => {
+    if (hasHebrew(rawText)) {
+      const heb = cleanHebrewDisplay(rawText);
+      if (state.prefs.showTranslit) {
+        return `${heb} (${transliterateHebrew(rawText, state.prefs.translitStyle)})`;
+      }
+      return heb;
+    }
+    return rawText;
+  };
 
   // Verse Action Modal
   el['btn-verse-copy'].addEventListener('click', async () => {
     const a = state.selectedVerseAction;
     if (!a) return;
-    const text = `${a.ref} (${state.prefs.versionA}): "${a.textA}"`;
+    const text = `${a.ref} (${state.prefs.versionA}): "${formatForShare(a.textA)}"`;
     await navigator.clipboard.writeText(text);
     closeModal('modal-verse');
     showToast('Versículo copiado');
@@ -1077,7 +1280,7 @@ function bindEvents() {
   el['btn-verse-copy-both'].addEventListener('click', async () => {
     const a = state.selectedVerseAction;
     if (!a) return;
-    const text = `${a.ref}\n[${state.prefs.versionA}] ${a.textA}\n[${state.prefs.versionB}] ${a.textB}`;
+    const text = `${a.ref}\n[${state.prefs.versionA}] ${formatForShare(a.textA)}\n[${state.prefs.versionB}] ${formatForShare(a.textB)}`;
     await navigator.clipboard.writeText(text);
     closeModal('modal-verse');
     showToast('Ambas versiones copiadas');
@@ -1086,7 +1289,7 @@ function bindEvents() {
   el['btn-verse-share'].addEventListener('click', async () => {
     const a = state.selectedVerseAction;
     if (!a) return;
-    const text = `${a.ref} (${state.prefs.versionA})\n"${a.textA}"`;
+    const text = `${a.ref} (${state.prefs.versionA})\n"${formatForShare(a.textA)}"`;
     if (navigator.share) {
       try {
         await navigator.share({ title: a.ref, text });

@@ -60,9 +60,12 @@
             <p id="chapter-testament-badge" class="chapter-subtitle">Antiguo Testamento</p>
             <h1 id="chapter-title" class="chapter-title">Salmos 23</h1>
           </div>
-          <div id="compare-layout-controls" class="compare-controls hidden">
-            <button id="btn-layout-stacked" class="chip active" type="button">Apilado</button>
-            <button id="btn-layout-parallel" class="chip" type="button">Paralelo</button>
+          <div class="header-controls-right">
+            <button id="btn-toggle-translit" class="chip active hidden" type="button" title="Mostrar u ocultar transliteración del hebreo">Translit</button>
+            <div id="compare-layout-controls" class="compare-controls hidden">
+              <button id="btn-layout-stacked" class="chip active" type="button">Apilado</button>
+              <button id="btn-layout-parallel" class="chip" type="button">Paralelo</button>
+            </div>
           </div>
         </div>
 
@@ -166,6 +169,7 @@
           <div class="version-filter-row">
             <button type="button" class="chip active" data-lang-filter="es">Español</button>
             <button type="button" class="chip" data-lang-filter="en">English</button>
+            <button type="button" class="chip" data-lang-filter="he">Hebreo</button>
             <button type="button" class="chip" data-lang-filter="offline">Descargadas</button>
             <button type="button" class="chip" data-lang-filter="all">Todas</button>
           </div>
@@ -259,7 +263,13 @@
         <button class="icon-btn close-modal" data-close="modal-version" type="button" aria-label="Cerrar">✕</button>
       </div>
       <div class="modal-toolbar">
-        <input id="version-filter-input" type="search" class="modal-search" placeholder="Buscar versión (RV1960, NVI, KJV...)" />
+        <input id="version-filter-input" type="search" class="modal-search" placeholder="Buscar versión (RV1960, NVI, HEB, WLC...)" />
+        <div class="version-filter-row compact" id="modal-version-lang-tabs">
+          <button type="button" class="chip active" data-picker-lang="all">Todas</button>
+          <button type="button" class="chip" data-picker-lang="es">Español</button>
+          <button type="button" class="chip" data-picker-lang="he">Hebreo</button>
+          <button type="button" class="chip" data-picker-lang="en">English</button>
+        </div>
       </div>
       <div id="version-picker-list" class="version-picker-list"></div>
     </div>
@@ -305,6 +315,20 @@
             <span>Mostrar</span>
           </label>
         </div>
+        <div class="setting-row">
+          <span>Transliteración hebrea</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-translit" checked />
+            <span>Mostrar</span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <span>Estilo transliteración</span>
+          <div class="segmented" id="translit-style-group">
+            <button type="button" class="seg-btn active" data-translit-style="es">Español</button>
+            <button type="button" class="seg-btn" data-translit-style="std">Estándar</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -317,7 +341,7 @@
         <h3 id="verse-action-ref">Salmos 23:1</h3>
         <button class="icon-btn close-modal" data-close="modal-verse" type="button" aria-label="Cerrar">✕</button>
       </div>
-      <p id="verse-action-preview" class="verse-action-preview"></p>
+      <div id="verse-action-preview" class="verse-action-preview"></div>
       <div class="verse-actions-grid">
         <button id="btn-verse-copy" type="button" class="action-tile">📋 Copiar</button>
         <button id="btn-verse-copy-both" type="button" class="action-tile hidden">⚖️ Copiar ambas</button>

@@ -23,9 +23,18 @@ export const STARTER_CHAPTERS = {
     { verse: 4, text: 'Even though I walk through the valley of the shadow of death, I will fear no evil, for you are with me. Your rod and your staff, they comfort me.' },
     { verse: 5, text: 'You prepare a table before me in the presence of my enemies. You anoint my head with oil. My cup runs over.' },
     { verse: 6, text: 'Surely goodness and loving kindness shall follow me all the days of my life, and I will dwell in Yahweh\'s house forever.' }
+  ],
+  'WLC:19:23': [
+    { verse: 1, text: 'מִזְמוֹר לְדָוִד יְהוָה רֹעִי לֹא אֶחְסָר׃' },
+    { verse: 2, text: 'בִּנְאוֹת דֶּשֶׁא יַרְבִּיצֵנִי עַל־מֵי מְנֻחוֹת יְנַהֲלֵנִי׃' },
+    { verse: 3, text: 'נַפְשִׁי יְשׁוֹבֵב יַנְחֵנִי בְמַעְגְּלֵי־צֶדֶק לְמַעַן שְׁמוֹ׃' },
+    { verse: 4, text: 'גַּם כִּי־אֵלֵךְ בְּגֵיא צַלְמָוֶת לֹא־אִירָא רָע כִּי־אַתָּה עִמָּדִי שִׁבְטְךָ וּמִשְׁעַנְתֶּךָ הֵמָּה יְנַחֲמֻנִי׃' },
+    { verse: 5, text: 'תַּעֲרֹךְ לְפָנַי שֻׁלְחָן נֶגֶד צֹרְרָי דִּשַּׁנְתָּ בַשֶּׁמֶן רֹאשִׁי כּוֹסִי רְוָיָה׃' },
+    { verse: 6, text: 'אַךְ טוֹב וָחֶסֶד יִרְדְּפוּנִי כָּל־יְמֵי חַיָּי וְשַׁבְתִּי בְּבֵית־יְהוָה לְאֹרֶךְ יָמִים׃' }
   ]
 };
 
 export function getStarterChapter(translation, book, chapter) {
-  return STARTER_CHAPTERS[`${translation}:${book}:${chapter}`] || null;
+  const resolved = translation === 'HEB' ? (Number(book) <= 39 ? 'WLC' : 'DHNT') : translation;
+  return STARTER_CHAPTERS[`${resolved}:${book}:${chapter}`] || null;
 }

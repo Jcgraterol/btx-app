@@ -80,7 +80,10 @@ export const DEFAULT_VERSIONS = [
   { short_name: 'KJV', full_name: 'King James Version (Public Domain)', language: 'en', label: 'English', freeOffline: true },
   { short_name: 'WEB', full_name: 'World English Bible (Public Domain)', language: 'en', label: 'English', freeOffline: true },
   { short_name: 'ESV', full_name: 'English Standard Version', language: 'en', label: 'English', freeOffline: false },
-  { short_name: 'NIV', full_name: 'New International Version', language: 'en', label: 'English', freeOffline: false }
+  { short_name: 'NIV', full_name: 'New International Version', language: 'en', label: 'English', freeOffline: false },
+  { short_name: 'HEB', full_name: 'Hebreo Bíblico + Transliteración (AT WLC + NT Delitzsch)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true },
+  { short_name: 'WLC', full_name: 'Hebreo Antiguo Testamento (Westminster Leningrad Codex)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true },
+  { short_name: 'DHNT', full_name: 'Hebreo Nuevo Testamento (Delitzsch 1877/1998)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true }
 ];
 
 export function getBookById(id) {
@@ -91,5 +94,6 @@ export function normalizeText(str) {
   return String(str || '')
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0591-\u05c7]/g, '');
 }
