@@ -230,12 +230,16 @@
     <div class="modal-sheet">
       <div class="modal-handle"></div>
       <div class="modal-header">
-        <h3 id="modal-book-title">Seleccionar Libro</h3>
+        <h3 id="modal-book-title">Cambiar Capítulo o Libro</h3>
         <button class="icon-btn close-modal" data-close="modal-book" type="button" aria-label="Cerrar">✕</button>
       </div>
-      <div id="book-step">
+      <div class="segmented modal-mode-tabs" id="modal-book-tabs" role="tablist" aria-label="Elegir capítulo o libro">
+        <button type="button" class="seg-btn active" data-book-tab="chapters">Capítulos</button>
+        <button type="button" class="seg-btn" data-book-tab="books">Libros</button>
+      </div>
+      <div id="book-step" class="hidden">
         <div class="modal-toolbar">
-          <input id="book-filter-input" type="search" class="modal-search" placeholder="Filtrar libro (ej. Salmos, Juan...)" />
+          <input id="book-filter-input" type="search" class="modal-search" placeholder="Buscar libro (ej. Salmos, Juan 3...)" />
           <div class="segmented" id="book-testament-tabs">
             <button type="button" class="seg-btn active" data-t="ALL">Todos</button>
             <button type="button" class="seg-btn" data-t="AT">AT</button>
@@ -244,10 +248,10 @@
         </div>
         <div id="books-grid" class="books-list"></div>
       </div>
-      <div id="chapter-step" class="hidden">
+      <div id="chapter-step">
         <div class="chapter-step-bar">
-          <button id="btn-back-to-books" class="btn-outline-sm" type="button">← Libros</button>
           <strong id="selected-book-name">Salmos</strong>
+          <button id="btn-back-to-books" class="btn-outline-sm" type="button">Cambiar libro</button>
         </div>
         <div id="chapters-grid" class="chapters-grid"></div>
       </div>

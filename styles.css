@@ -848,12 +848,32 @@ mark {
   font-size: 14px;
 }
 
+.modal-mode-tabs {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+#book-step,
+#chapter-step {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .books-list {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 6px;
   padding-bottom: 12px;
+  align-content: start;
 }
 
 .book-btn {
@@ -884,17 +904,22 @@ mark {
 .chapter-step-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
+  flex-shrink: 0;
 }
 
 .chapters-grid {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
   gap: 10px;
   padding: 4px 2px 14px;
   justify-items: center;
+  align-content: start;
 }
 
 .chap-num-btn {

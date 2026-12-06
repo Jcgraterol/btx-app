@@ -98,7 +98,7 @@ function cacheDom() {
     'search-chapters-circles',
     'btn-pwa-install', 'btn-load-catalog', 'versions-manager-list',
     'input-import-json', 'bookmarks-list',
-    'modal-book', 'book-step', 'chapter-step', 'book-filter-input',
+    'modal-book', 'modal-book-title', 'modal-book-tabs', 'book-step', 'chapter-step', 'book-filter-input',
     'book-testament-tabs', 'books-grid', 'btn-back-to-books', 'selected-book-name',
     'chapters-grid', 'modal-version', 'modal-version-title', 'version-filter-input',
     'modal-version-lang-tabs', 'version-picker-list', 'modal-settings', 'font-size-label', 'btn-font-dec',
@@ -514,17 +514,34 @@ function closeModal(id) {
   el[id].classList.add('hidden');
 }
 
+function switchBookPickerTab(tab, bookObj = null) {
+  el['modal-book-tabs']
+    .querySelectorAll('[data-book-tab]')
+    .forEach((btn) => btn.classList.toggle('active', btn.dataset.bookTab === tab));
+
+  if (tab === 'chapters') {
+    const targetBook = bookObj || getBookById(state.bookPickerPreviewBookId || state.prefs.book);
+    openChapterStep(targetBook);
+  } else {
+    el['chapter-step'].classList.add('hidden');
+    el['book-step'].classList.remove('hidden');
+    el['modal-book-title'].textContent = 'Cambiar Libro';
+    renderBooksGrid();
+  }
+}
+
 function openBookPicker() {
-  el['book-step'].classList.remove('hidden');
-  el['chapter-step'].classList.add('hidden');
-  el['modal-book-title'].textContent = 'Seleccionar Libro';
+  state.bookPickerPreviewBookId = state.prefs.book;
   el['book-filter-input'].value = '';
-  renderBooksGrid();
   openModal('modal-book');
+  switchBookPickerTab('chapters', getBookById(state.prefs.book));
 }
 
 function renderBooksGrid() {
-  const q = normalizeText(el['book-filter-input'].value);
+  const raw = el['book-filter-input'].value.trim();
+  const refMatch = raw.match(/^([1-3]?\s?[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+?)(?:\s+(\d+))?$/);
+  const q = refMatch ? normalizeText(refMatch[1]) : normalizeText(raw);
+  const typedChapter = refMatch && refMatch[2] ? Number(refMatch[2]) : null;
   const tFilter = state.bookPickerFilterTestament;
   const grid = el['books-grid'];
   grid.innerHTML = '';
@@ -539,6 +556,14 @@ function renderBooksGrid() {
     );
   });
 
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No se encontró ningún libro con ese nombre.';
+    grid.appendChild(empty);
+    return;
+  }
+
   for (const b of filtered) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -547,33 +572,48 @@ function renderBooksGrid() {
     nameSpan.textContent = b.nameEs;
     const countSpan = document.createElement('span');
     countSpan.className = 'book-chap-count';
-    countSpan.textContent = `${b.chapters}`;
+    countSpan.textContent =
+      typedChapter && typedChapter >= 1 && typedChapter <= b.chapters
+        ? `Cap. ${typedChapter}`
+        : `${b.chapters}`;
     btn.append(nameSpan, countSpan);
-    btn.addEventListener('click', () => openChapterStep(b));
+    btn.addEventListener('click', () => {
+      if (typedChapter && typedChapter >= 1 && typedChapter <= b.chapters) {
+        closeModal('modal-book');
+        goToLocation(b.id, typedChapter);
+      } else {
+        switchBookPickerTab('chapters', b);
+      }
+    });
     grid.appendChild(btn);
   }
 }
 
 function openChapterStep(bookObj) {
+  state.bookPickerPreviewBookId = bookObj.id;
   el['book-step'].classList.add('hidden');
   el['chapter-step'].classList.remove('hidden');
-  el['modal-book-title'].textContent = 'Elegir Capítulo';
-  el['selected-book-name'].textContent = bookObj.nameEs;
+  el['modal-book-title'].textContent = 'Cambiar Capítulo o Libro';
+  el['selected-book-name'].textContent = `${bookObj.nameEs} (${bookObj.chapters} cap.)`;
 
   const grid = el['chapters-grid'];
   grid.innerHTML = '';
+  let activeBtn = null;
   for (let c = 1; c <= bookObj.chapters; c++) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `chap-num-btn ${
-      bookObj.id === state.prefs.book && c === state.prefs.chapter ? 'active' : ''
-    }`;
+    const isActive = bookObj.id === state.prefs.book && c === state.prefs.chapter;
+    btn.className = `chap-num-btn ${isActive ? 'active' : ''}`;
     btn.textContent = String(c);
     btn.addEventListener('click', () => {
       closeModal('modal-book');
       goToLocation(bookObj.id, c);
     });
+    if (isActive) activeBtn = btn;
     grid.appendChild(btn);
+  }
+  if (activeBtn) {
+    requestAnimationFrame(() => activeBtn.scrollIntoView({ block: 'center' }));
   }
 }
 
@@ -1182,11 +1222,23 @@ function bindEvents() {
   });
 
   // Book Picker
+  el['modal-book-tabs'].querySelectorAll('[data-book-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchBookPickerTab(btn.dataset.bookTab);
+    });
+  });
   el['book-filter-input'].addEventListener('input', renderBooksGrid);
+  el['book-filter-input'].addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const firstBtn = el['books-grid'].querySelector('.book-btn');
+      if (firstBtn) {
+        e.preventDefault();
+        firstBtn.click();
+      }
+    }
+  });
   el['btn-back-to-books'].addEventListener('click', () => {
-    el['chapter-step'].classList.add('hidden');
-    el['book-step'].classList.remove('hidden');
-    el['modal-book-title'].textContent = 'Seleccionar Libro';
+    switchBookPickerTab('books');
   });
   el['book-testament-tabs'].querySelectorAll('.seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
