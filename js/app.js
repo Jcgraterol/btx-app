@@ -22,7 +22,7 @@ const CATALOG_CACHE_KEY = 'btx_biblia_catalog_v1';
 const defaultPrefs = {
   book: 19,
   chapter: 23,
-  versionA: 'RV1909',
+  versionA: 'BTX3',
   versionB: 'HEB',
   compareMode: false,
   compareLayout: 'stacked',
@@ -420,8 +420,8 @@ function renderChapterVerses() {
       const fallbackBMsg = state.activeChapterBError
         ? state.activeChapterBError
         : navigator.onLine
-        ? 'No disponible en esta versión'
-        : 'Sin conexión';
+          ? 'No disponible en esta versión'
+          : 'Sin conexión';
       const textB = mapB.get(vNum) || fallbackBMsg;
       const colB = document.createElement('div');
       colB.className = `compare-col${hasHebrew(textB) ? ' is-hebrew' : ''}`;
@@ -671,8 +671,8 @@ function renderVersionPickerList() {
     badge.textContent = isOffline
       ? 'Offline ✓'
       : isHebrewVersion(v.short_name, [v])
-      ? 'Hebreo + Translit'
-      : 'Online';
+        ? 'Hebreo + Translit'
+        : 'Online';
 
     btn.append(left, badge);
     btn.addEventListener('click', () => {
@@ -873,9 +873,8 @@ async function handleSearchSubmit(event) {
     jumpCard.className = 'search-result-card';
     const refTitle = document.createElement('div');
     refTitle.className = 'search-result-ref';
-    refTitle.textContent = `Ir directamente a ${directRef.book.nameEs} ${directRef.chapter}${
-      directRef.verse ? `:${directRef.verse}` : ''
-    } →`;
+    refTitle.textContent = `Ir directamente a ${directRef.book.nameEs} ${directRef.chapter}${directRef.verse ? `:${directRef.verse}` : ''
+      } →`;
     const sub = document.createElement('p');
     sub.className = 'muted small';
     sub.textContent = 'Toca para abrir este pasaje en el lector.';
@@ -895,12 +894,11 @@ async function handleSearchSubmit(event) {
       mode === 'offline-full'
         ? 'búsqueda offline completa'
         : mode === 'online'
-        ? 'búsqueda en línea'
-        : 'búsqueda en capítulos guardados';
+          ? 'búsqueda en línea'
+          : 'búsqueda en capítulos guardados';
 
-    el['search-status'].textContent = `${results.length} resultados mostrados${
-      total > results.length ? ` de ${total}` : ''
-    } en ${version} (${modeLabel}).`;
+    el['search-status'].textContent = `${results.length} resultados mostrados${total > results.length ? ` de ${total}` : ''
+      } en ${version} (${modeLabel}).`;
 
     if (results.length === 0 && !directRef) {
       const empty = document.createElement('div');
@@ -1537,7 +1535,7 @@ async function init() {
   await refreshOfflineAndBookmarks();
   await loadCurrentChapter();
   registerServiceWorker();
-  syncCatalogInBackground(false).catch(() => {});
+  syncCatalogInBackground(false).catch(() => { });
 }
 
 init();

@@ -1,23 +1,25 @@
 <!DOCTYPE html>
 <html lang="es" data-theme="dark" data-font="serif">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1324" id="meta-theme-color" />
-  <meta name="description" content="App sencilla para leer, comparar y buscar la Biblia en varias versiones para Android y iPhone." />
+  <meta name="description" content="La Biblia en varias versiones para Android y iPhone." />
 
   <!-- iOS / iPhone PWA Support -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Biblia" />
+  <meta name="apple-mobile-web-app-title" content="Biblia Torrentes" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
 
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./assets/icon-512.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./styles.css" />
-  <title>Biblia Multi-Versión</title>
+  <title>Biblia Torrentes, BTX</title>
 </head>
+
 <body>
   <div class="app-shell">
     <!-- Top Header -->
@@ -31,19 +33,23 @@
           <span id="label-version-a">RV1909</span>
           <span class="chevron">▾</span>
         </button>
-        <button id="btn-version-b" class="pill-btn pill-secondary hidden" type="button" aria-label="Elegir segunda versión para comparar">
+        <button id="btn-version-b" class="pill-btn pill-secondary hidden" type="button"
+          aria-label="Elegir segunda versión para comparar">
           <span id="label-version-b">KJV</span>
           <span class="chevron">▾</span>
         </button>
       </div>
       <div class="top-bar-right">
-        <button id="btn-compare-toggle" class="icon-btn" type="button" title="Comparar dos versiones" aria-label="Activar o desactivar comparación de versiones" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M8 3v18M8 3l-4 4M8 3l4 4"/>
-            <path d="M16 21V3M16 21l-4-4M16 21l4-4"/>
+        <button id="btn-compare-toggle" class="icon-btn" type="button" title="Comparar dos versiones"
+          aria-label="Activar o desactivar comparación de versiones" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3v18M8 3l-4 4M8 3l4 4" />
+            <path d="M16 21V3M16 21l-4-4M16 21l4-4" />
           </svg>
         </button>
-        <button id="btn-settings" class="icon-btn" type="button" title="Ajustes de lectura" aria-label="Ajustes de letra y tema">
+        <button id="btn-settings" class="icon-btn" type="button" title="Ajustes de lectura"
+          aria-label="Ajustes de letra y tema">
           <span class="aa-icon">Aa</span>
         </button>
       </div>
@@ -62,7 +68,8 @@
             <h1 id="chapter-title" class="chapter-title">Salmos 23</h1>
           </div>
           <div class="header-controls-right">
-            <button id="btn-toggle-translit" class="chip active hidden" type="button" title="Mostrar u ocultar transliteración del hebreo">Translit</button>
+            <button id="btn-toggle-translit" class="chip active hidden" type="button"
+              title="Mostrar u ocultar transliteración del hebreo">Translit</button>
             <div id="compare-layout-controls" class="compare-controls hidden">
               <button id="btn-layout-stacked" class="chip active" type="button">Apilado</button>
               <button id="btn-layout-parallel" class="chip" type="button">Paralelo</button>
@@ -91,11 +98,15 @@
           <h2 class="section-heading">Buscar en la Biblia</h2>
           <form id="search-form" class="search-form">
             <div class="search-input-wrap">
-              <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                stroke-width="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
               </svg>
-              <input id="search-input" type="search" placeholder="Libro, referencia o palabra (ej. Salmos, Juan 3:16, amor...)" autocomplete="off" />
-              <button id="btn-clear-search" type="button" class="clear-input hidden" aria-label="Limpiar búsqueda">✕</button>
+              <input id="search-input" type="search"
+                placeholder="Libro, referencia o palabra (ej. Salmos, Juan 3:16, amor...)" autocomplete="off" />
+              <button id="btn-clear-search" type="button" class="clear-input hidden"
+                aria-label="Limpiar búsqueda">✕</button>
             </div>
             <button type="submit" class="btn-primary">Buscar</button>
           </form>
@@ -154,8 +165,10 @@
               <button id="btn-pwa-install" class="btn-primary hidden" type="button">Instalar App</button>
             </div>
             <div id="ios-install-guide" class="install-steps">
-              <div><strong>Android (Chrome):</strong> Menú <code>⋮</code> → <em>Instalar aplicación</em> o <em>Añadir a pantalla de inicio</em>.</div>
-              <div><strong>iPhone (Safari):</strong> Botón Compartir <code>↑</code> → <em>Añadir a pantalla de inicio</em>.</div>
+              <div><strong>Android (Chrome):</strong> Menú <code>⋮</code> → <em>Instalar aplicación</em> o <em>Añadir a
+                  pantalla de inicio</em>.</div>
+              <div><strong>iPhone (Safari):</strong> Botón Compartir <code>↑</code> → <em>Añadir a pantalla de
+                  inicio</em>.</div>
             </div>
           </div>
         </div>
@@ -205,21 +218,25 @@
     <!-- Bottom Navigation -->
     <nav class="bottom-nav" aria-label="Navegación principal">
       <button class="nav-tab active" data-view="read" type="button">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
-          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
         </svg>
         <span>Leer</span>
       </button>
       <button class="nav-tab" data-view="search" type="button">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
         </svg>
         <span>Buscar</span>
       </button>
       <button class="nav-tab" data-view="library" type="button">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
         </svg>
         <span>Biblioteca</span>
       </button>
@@ -227,7 +244,8 @@
   </div>
 
   <!-- MODAL: BOOK & CHAPTER PICKER -->
-  <div id="modal-book" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Seleccionar libro y capítulo">
+  <div id="modal-book" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-label="Seleccionar libro y capítulo">
     <div class="modal-sheet">
       <div class="modal-handle"></div>
       <div class="modal-header">
@@ -240,7 +258,8 @@
       </div>
       <div id="book-step" class="hidden">
         <div class="modal-toolbar">
-          <input id="book-filter-input" type="search" class="modal-search" placeholder="Buscar libro (ej. Salmos, Juan 3...)" />
+          <input id="book-filter-input" type="search" class="modal-search"
+            placeholder="Buscar libro (ej. Salmos, Juan 3...)" />
           <div class="segmented" id="book-testament-tabs">
             <button type="button" class="seg-btn active" data-t="ALL">Todos</button>
             <button type="button" class="seg-btn" data-t="AT">AT</button>
@@ -260,7 +279,8 @@
   </div>
 
   <!-- MODAL: VERSION PICKER -->
-  <div id="modal-version" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Seleccionar versión">
+  <div id="modal-version" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-label="Seleccionar versión">
     <div class="modal-sheet">
       <div class="modal-handle"></div>
       <div class="modal-header">
@@ -268,7 +288,8 @@
         <button class="icon-btn close-modal" data-close="modal-version" type="button" aria-label="Cerrar">✕</button>
       </div>
       <div class="modal-toolbar">
-        <input id="version-filter-input" type="search" class="modal-search" placeholder="Buscar versión (RV1960, NVI, HEB, WLC...)" />
+        <input id="version-filter-input" type="search" class="modal-search"
+          placeholder="Buscar versión (RV1960, NVI, HEB, WLC...)" />
         <div class="version-filter-row compact" id="modal-version-lang-tabs">
           <button type="button" class="chip active" data-picker-lang="all">Todas</button>
           <button type="button" class="chip" data-picker-lang="es">Español</button>
@@ -281,7 +302,8 @@
   </div>
 
   <!-- MODAL: READING SETTINGS -->
-  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Ajustes de lectura">
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-label="Ajustes de lectura">
     <div class="modal-sheet modal-sheet-sm">
       <div class="modal-handle"></div>
       <div class="modal-header">
@@ -339,7 +361,8 @@
   </div>
 
   <!-- MODAL: VERSE ACTIONS -->
-  <div id="modal-verse" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Acciones del versículo">
+  <div id="modal-verse" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-label="Acciones del versículo">
     <div class="modal-sheet modal-sheet-sm">
       <div class="modal-handle"></div>
       <div class="modal-header">
@@ -361,4 +384,5 @@
 
   <script type="module" src="./js/app.js"></script>
 </body>
+
 </html>
