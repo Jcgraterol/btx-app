@@ -20,8 +20,8 @@ const PREV_PREFS_KEY = 'btx_biblia_prefs_v1';
 const CATALOG_CACHE_KEY = 'btx_biblia_catalog_v1';
 
 const defaultPrefs = {
-  book: 19,
-  chapter: 23,
+  book: 50,
+  chapter: 4,
   versionA: 'BTX3',
   versionB: 'HEB',
   compareMode: false,
