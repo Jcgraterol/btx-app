@@ -69,6 +69,9 @@ export function stripHebrewMarks(str) {
 
 export function cleanHebrewDisplay(str) {
   return String(str || '')
+    .replace(/<S>.*?<\/S>/gi, '')
+    .replace(/<sup>.*?<\/sup>/gi, '')
+    .replace(/<[^>]+>/g, '')
     .replace(CANTILLATION_AND_METEG_RE, '')
     .replace(/\{[פס]\}/g, '')
     .replace(/\s+/g, ' ')
@@ -77,7 +80,7 @@ export function cleanHebrewDisplay(str) {
 
 export function isHebrewVersion(shortName, versionsList = []) {
   const upper = String(shortName || '').toUpperCase();
-  if (upper === 'WLC' || upper === 'DHNT' || upper === 'HEB') return true;
+  if (upper === 'WLC' || upper === 'WLCA' || upper === 'WLCC' || upper === 'DHNT' || upper === 'HEB' || upper === 'HAC') return true;
   const meta = versionsList.find((v) => v.short_name === shortName);
   if (!meta) return false;
   const lang = String(meta.language || '').toLowerCase();

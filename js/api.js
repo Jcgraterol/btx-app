@@ -1,22 +1,47 @@
 import { getBookById, normalizeText } from './books.js';
 import { getStarterChapter, STARTER_CHAPTERS } from './starter-data.js';
 import {
+  findOfflineStrongOccurrences,
   getCachedChapter,
+  getStrongEntriesBatch,
+  getStrongEntry,
   saveCachedChapter,
   saveFullTranslation,
+  saveStrongBatch,
+  saveStrongEntry,
+  searchOfflineStrongs,
   searchOfflineVerses,
   stripHtml
 } from './db.js';
+import {
+  extractStrongIdsFromText,
+  hasStrongTags,
+  isStrongCapableVersion,
+  normalizeBdbtEntry,
+  normalizeOpenScripturesEntry,
+  normalizeStrongId
+} from './strongs.js';
 
 const BOLLS_BASE = 'https://bolls.life';
+const OS_HEBREW_URL = 'https://cdn.jsdelivr.net/gh/openscriptures/strongs@master/hebrew/strongs-hebrew-dictionary.js';
+const OS_GREEK_URL = 'https://cdn.jsdelivr.net/gh/openscriptures/strongs@master/greek/strongs-greek-dictionary.js';
+const BDBT_URL = `${BOLLS_BASE}/static/dictionaries/BDBT.json`;
+
+function preserveStrongsClean(html) {
+  if (!html) return '';
+  return String(html)
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function sanitizeBollsVerses(rawArray) {
   return rawArray
     .map((v) => ({
       verse: Number(v.verse),
-      text: stripHtml(v.text)
+      text: preserveStrongsClean(v.text)
     }))
-    .filter((v) => v.verse > 0 && v.text.length > 0)
+    .filter((v) => v.verse > 0 && stripHtml(v.text).length > 0)
     .sort((a, b) => a.verse - b.verse);
 }
 
@@ -112,17 +137,22 @@ export async function getChapter(translation, book, chapter) {
   const bNum = Number(book);
   const resolved = translation === 'HEB' ? (bNum <= 39 ? 'WLC' : 'DHNT') : translation;
 
-  if (resolved === 'WLC' && bNum > 39) {
-    throw new Error('WLC contiene solo el Antiguo Testamento. Selecciona HEB o DHNT para el Nuevo Testamento.');
+  if ((resolved === 'WLC' || resolved === 'WLCa') && bNum > 39) {
+    throw new Error(`${resolved} contiene solo el Antiguo Testamento. Selecciona TISCH o DHNT para el Nuevo Testamento.`);
   }
-  if (resolved === 'DHNT' && bNum <= 39) {
-    throw new Error('DHNT contiene solo el Nuevo Testamento. Selecciona HEB o WLC para el Antiguo Testamento.');
+  if ((resolved === 'DHNT' || resolved === 'TISCH') && bNum <= 39) {
+    throw new Error(`${resolved} contiene solo el Nuevo Testamento. Selecciona WLCa o WLC para el Antiguo Testamento.`);
   }
 
   // 1. Check IndexedDB (full offline version or previously cached chapter)
   const cached = await getCachedChapter(resolved, book, chapter);
   if (cached) {
-    return cached;
+    // Upgrade legacy cached chapter if it belongs to a Strong-capable version but lacks <S> tags
+    const expectsStrongs = isStrongCapableVersion(resolved);
+    const cacheLacksStrongs = expectsStrongs && cached.source === 'cache' && !cached.verses.some((v) => hasStrongTags(v.text));
+    if (!cacheLacksStrongs || !navigator.onLine) {
+      return cached;
+    }
   }
 
   // 2. Check built-in starter public-domain chapters
@@ -137,6 +167,9 @@ export async function getChapter(translation, book, chapter) {
     await saveCachedChapter(resolved, book, chapter, verses);
     return { verses, source: 'online' };
   } catch (bollsErr) {
+    if (cached) {
+      return cached;
+    }
     try {
       const verses = await fetchFromFallbackApi(resolved, book, chapter);
       await saveCachedChapter(resolved, book, chapter, verses);
@@ -183,6 +216,38 @@ export async function fetchBollsCatalog() {
   return flattened;
 }
 
+async function fetchTextWithProgress(url, onProgress, label = 'Descargando') {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+
+  const totalBytes = Number(res.headers.get('Content-Length') || 0);
+  if (res.body && res.body.getReader) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let received = 0;
+    const chunks = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      chunks.push(decoder.decode(value, { stream: true }));
+      if (onProgress && totalBytes > 0) {
+        const dlPct = Math.round((received / totalBytes) * 50);
+        onProgress(dlPct, `${label} ${(received / (1024 * 1024)).toFixed(1)} MB...`);
+      } else if (onProgress) {
+        onProgress(25, `${label} ${(received / (1024 * 1024)).toFixed(1)} MB...`);
+      }
+    }
+    chunks.push(decoder.decode());
+    return chunks.join('');
+  }
+
+  if (onProgress) onProgress(30, `${label}...`);
+  return res.text();
+}
+
 export async function downloadTranslationOffline(meta, onProgress) {
   if (meta.short_name === 'HEB') {
     const wlcCount = await downloadTranslationOffline(
@@ -210,36 +275,11 @@ export async function downloadTranslationOffline(meta, onProgress) {
   }
 
   const url = `${BOLLS_BASE}/static/translations/${encodeURIComponent(meta.short_name)}.json`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`No se pudo descargar ${meta.short_name} (HTTP ${res.status})`);
-  }
-
   let jsonText = '';
-  const totalBytes = Number(res.headers.get('Content-Length') || 0);
-
-  if (res.body && res.body.getReader) {
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let received = 0;
-    const chunks = [];
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      received += value.byteLength;
-      chunks.push(decoder.decode(value, { stream: true }));
-      if (onProgress && totalBytes > 0) {
-        const dlPct = Math.round((received / totalBytes) * 50);
-        onProgress(dlPct, `Descargando ${(received / (1024 * 1024)).toFixed(1)} MB...`);
-      } else if (onProgress) {
-        onProgress(25, `Descargando ${(received / (1024 * 1024)).toFixed(1)} MB...`);
-      }
-    }
-    chunks.push(decoder.decode());
-    jsonText = chunks.join('');
-  } else {
-    if (onProgress) onProgress(30, 'Descargando archivo...');
-    jsonText = await res.text();
+  try {
+    jsonText = await fetchTextWithProgress(url, onProgress, 'Descargando');
+  } catch (err) {
+    throw new Error(`No se pudo descargar ${meta.short_name} (${err.message})`);
   }
 
   if (onProgress) onProgress(55, 'Guardando versículos offline...');
@@ -272,7 +312,6 @@ export async function importLocalBibleFile(file, shortName, fullName, onProgress
         text: String(v.text)
       }));
   } else if (data && typeof data === 'object') {
-    // Support nested { book: { chapter: { verse: text } } } or { books: [...] }
     if (Array.isArray(data.books)) {
       data.books.forEach((bObj, bIdx) => {
         const bNum = Number(bObj.id || bObj.book || bIdx + 1);
@@ -338,8 +377,8 @@ export async function searchBible(translation, query, testamentFilter = 'ALL', o
       atRes.mode === 'offline-full' && ntRes.mode === 'offline-full'
         ? 'offline-full'
         : atRes.mode === 'online' || ntRes.mode === 'online'
-        ? 'online'
-        : 'offline-cache';
+          ? 'online'
+          : 'offline-cache';
     return {
       results: merged,
       mode,
@@ -361,7 +400,7 @@ export async function searchBible(translation, query, testamentFilter = 'ALL', o
       const matchCase = options.matchCase ? 'true' : 'false';
       const matchWhole = options.matchWhole ? 'true' : 'false';
       const page = options.page || 1;
-      const url = `${BOLLS_BASE}/v2/find/${encodeURIComponent(translation)}/?search=${encodeURIComponent(trimmed)}&match_case=${matchCase}&match_whole=${matchWhole}&page=${page}`;
+      const url = `${BOLLS_BASE}/v2/find/${encodeURIComponent(translation)}?search=${encodeURIComponent(trimmed)}&match_case=${matchCase}&match_whole=${matchWhole}&page=${page}`;
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
@@ -401,14 +440,366 @@ export async function searchBible(translation, query, testamentFilter = 'ALL', o
     if (testamentFilter === 'AT' && bNum > 39) continue;
     if (testamentFilter === 'NT' && bNum < 40) continue;
     for (const v of verses) {
-      if (normalizeText(v.text).includes(normQuery)) {
+      const clean = stripHtml(v.text);
+      if (normalizeText(clean).includes(normQuery)) {
         const exists = combined.some((x) => x.book === bNum && x.chapter === cNum && x.verse === v.verse);
         if (!exists) {
-          combined.push({ translation, book: bNum, chapter: cNum, verse: v.verse, text: v.text });
+          combined.push({ translation, book: bNum, chapter: cNum, verse: v.verse, text: clean });
         }
       }
     }
   }
 
   return { results: combined, mode: 'offline-cache', total: combined.length };
+}
+
+/* ---------- STRONG'S DICTIONARY & BLB INTERLINEAR APIs ---------- */
+
+async function fetchStrongFromBollsOnline(strongId) {
+  const id = normalizeStrongId(strongId);
+  if (!id || !navigator.onLine) return null;
+  try {
+    const res = await fetch(`${BOLLS_BASE}/dictionary-definition/BDBT/${encodeURIComponent(id)}/`);
+    if (!res.ok) return null;
+    const arr = await res.json();
+    if (!Array.isArray(arr) || arr.length === 0) return null;
+    const exact = arr.find((item) => normalizeStrongId(item.topic) === id) || arr[0];
+    const normalized = normalizeBdbtEntry(exact);
+    if (normalized) {
+      await saveStrongEntry(normalized);
+    }
+    return normalized;
+  } catch {
+    return null;
+  }
+}
+
+export async function getStrongDefinition(rawId, preferOnlineEnrich = true) {
+  const id = normalizeStrongId(rawId);
+  if (!id) return null;
+
+  const local = await getStrongEntry(id);
+  // If we already have a full BDBT or OpenScriptures entry in IndexedDB, return instantly
+  if (local && (local.source === 'bdbt' || local.source === 'openscriptures' || local.source === 'local')) {
+    return local;
+  }
+
+  // If starter only (or missing) and online, fetch full BDB/Thayer outline & cache permanently
+  if (preferOnlineEnrich && navigator.onLine) {
+    const remote = await fetchStrongFromBollsOnline(id);
+    if (remote) {
+      return await getStrongEntry(id);
+    }
+  }
+
+  return local;
+}
+
+export async function getInterlinearVerseBundle(book, chapter, verse) {
+  const bNum = Number(book);
+  const cNum = Number(chapter);
+  const vNum = Number(verse);
+  const origVersion = bNum <= 39 ? 'WLCa' : 'TISCH';
+
+  const [origRes, kjvRes] = await Promise.allSettled([
+    getChapter(origVersion, bNum, cNum),
+    getChapter('KJV', bNum, cNum)
+  ]);
+
+  const origVerses = origRes.status === 'fulfilled' ? origRes.value.verses : [];
+  const kjvVerses = kjvRes.status === 'fulfilled' ? kjvRes.value.verses : [];
+
+  const origVerse = origVerses.find((v) => Number(v.verse) === vNum)?.text || '';
+  const kjvVerse = kjvVerses.find((v) => Number(v.verse) === vNum)?.text || '';
+
+  const strongIds = [
+    ...extractStrongIdsFromText(origVerse, bNum),
+    ...extractStrongIdsFromText(kjvVerse, bNum)
+  ];
+
+  const lexiconMap = await getStrongEntriesBatch(strongIds);
+
+  // Lazy-fetch any missing Strong IDs in parallel (capped safely) when online
+  const missingIds = Array.from(new Set(strongIds)).filter((sid) => !lexiconMap.has(sid));
+  if (missingIds.length > 0 && navigator.onLine) {
+    await Promise.allSettled(
+      missingIds.slice(0, 24).map(async (sid) => {
+        const fetched = await fetchStrongFromBollsOnline(sid);
+        if (fetched) lexiconMap.set(sid, fetched);
+      })
+    );
+  }
+
+  return {
+    origVersion,
+    origVerse,
+    kjvVerse,
+    lexiconMap,
+    totalChapterVerses: Math.max(origVerses.length, kjvVerses.length)
+  };
+}
+
+export async function searchStrongDictionary(query, langFilter = 'ALL') {
+  const trimmed = String(query || '').trim();
+  const offlineResults = await searchOfflineStrongs(trimmed, langFilter, 60);
+
+  if (!trimmed || !navigator.onLine || offlineResults.length >= 15) {
+    return { results: offlineResults, source: 'offline' };
+  }
+
+  try {
+    const res = await fetch(`${BOLLS_BASE}/dictionary-definition/BDBT/${encodeURIComponent(trimmed)}/?extended=true`);
+    if (res.ok) {
+      const arr = await res.json();
+      if (Array.isArray(arr) && arr.length > 0) {
+        const mergedMap = new Map(offlineResults.map((x) => [x.id, x]));
+        for (const raw of arr.slice(0, 30)) {
+          const norm = normalizeBdbtEntry(raw);
+          if (!norm) continue;
+          if (langFilter !== 'ALL' && norm.lang !== langFilter) continue;
+          await saveStrongEntry(norm);
+          const fresh = await getStrongEntry(norm.id);
+          if (fresh && !mergedMap.has(fresh.id)) {
+            mergedMap.set(fresh.id, fresh);
+          }
+        }
+        return { results: Array.from(mergedMap.values()).slice(0, 60), source: 'online+offline' };
+      }
+    }
+  } catch {
+    // ignore online error and return offline results
+  }
+
+  return { results: offlineResults, source: 'offline' };
+}
+
+export async function findStrongOccurrences(rawId, entry = null) {
+  const id = normalizeStrongId(rawId);
+  if (!id) return { refs: [], mode: 'empty', translationsSearched: [] };
+
+  const offline = await findOfflineStrongOccurrences(id, 120);
+
+  // Supplement with STARTER_CHAPTERS if not already present
+  const seen = new Set(offline.refs.map((r) => `${r.book}:${r.chapter}:${r.verse}`));
+  const expectedNum = id.slice(1);
+  const expectedLang = id[0];
+  const tagRe = new RegExp(`<S>\\s*(?:${expectedLang})?0*${expectedNum}\\s*<\\/S>`, 'i');
+
+  for (const [key, verses] of Object.entries(STARTER_CHAPTERS)) {
+    const [ver, bStr, cStr] = key.split(':');
+    const bNum = Number(bStr);
+    const cNum = Number(cStr);
+    if (expectedLang === 'H' && bNum > 39) continue;
+    if (expectedLang === 'G' && bNum < 40) continue;
+    for (const v of verses) {
+      if (!tagRe.test(v.text || '')) continue;
+      const bcv = `${bNum}:${cNum}:${v.verse}`;
+      if (!seen.has(bcv)) {
+        seen.add(bcv);
+        offline.refs.push({
+          translation: ver,
+          book: bNum,
+          chapter: cNum,
+          verse: v.verse,
+          text: v.text
+        });
+      }
+    }
+  }
+
+  if (offline.refs.length > 0 && offline.translationsSearched.length > 0) {
+    offline.refs.sort((a, b) => a.book - b.book || a.chapter - b.chapter || a.verse - b.verse);
+    return { refs: offline.refs, mode: 'offline-full', translationsSearched: offline.translationsSearched };
+  }
+
+  // Online fallback: search KJV via Bolls using English shortDef/kjvDef keyword and filter exact Strong tag
+  if (navigator.onLine && entry) {
+    const candidateTerms = [];
+    if (entry.shortDef) {
+      const cleaned = entry.shortDef.replace(/\[.*?\]/g, '').replace(/[^a-zA-Z\s]/g, ' ').trim();
+      const firstWord = cleaned.split(/\s+/).find((w) => w.length >= 3);
+      if (firstWord) candidateTerms.push(firstWord);
+    }
+    if (entry.kjvDef) {
+      const firstKjv = entry.kjvDef.replace(/\[.*?\]/g, '').split(/[;,]/)[0].replace(/[^a-zA-Z\s]/g, ' ').trim();
+      const w = firstKjv.split(/\s+/).find((x) => x.length >= 3);
+      if (w && !candidateTerms.includes(w)) candidateTerms.push(w);
+    }
+
+    for (const term of candidateTerms.slice(0, 2)) {
+      try {
+        const url = `${BOLLS_BASE}/v2/find/KJV?search=${encodeURIComponent(term)}&match_whole=false&page=1`;
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const rows = Array.isArray(data.results) ? data.results : [];
+        for (const r of rows) {
+          const bNum = Number(r.book);
+          if (expectedLang === 'H' && bNum > 39) continue;
+          if (expectedLang === 'G' && bNum < 40) continue;
+          if (!tagRe.test(r.text || '')) continue;
+          const bcv = `${bNum}:${r.chapter}:${r.verse}`;
+          if (!seen.has(bcv)) {
+            seen.add(bcv);
+            offline.refs.push({
+              translation: 'KJV',
+              book: bNum,
+              chapter: Number(r.chapter),
+              verse: Number(r.verse),
+              text: String(r.text).replace(/<\/?mark>/gi, '')
+            });
+          }
+        }
+      } catch {
+        // ignore search error
+      }
+    }
+  }
+
+  offline.refs.sort((a, b) => a.book - b.book || a.chapter - b.chapter || a.verse - b.verse);
+  return {
+    refs: offline.refs,
+    mode: offline.refs.length > 0 ? 'online+cache' : 'empty',
+    translationsSearched: offline.translationsSearched
+  };
+}
+
+export async function downloadBdbtLexiconPack(onProgress) {
+  const jsonText = await fetchTextWithProgress(BDBT_URL, onProgress, 'Descargando Léxico BDB+Thayer');
+  if (onProgress) onProgress(55, 'Procesando definiciones Hebreo y Griego...');
+  const rawArr = JSON.parse(jsonText);
+  if (!Array.isArray(rawArr) || rawArr.length === 0) {
+    throw new Error('Formato de diccionario BDBT inválido');
+  }
+
+  const normalized = [];
+  for (const item of rawArr) {
+    const entry = normalizeBdbtEntry(item);
+    if (entry) normalized.push(entry);
+  }
+
+  await saveStrongBatch(
+    normalized,
+    { packId: 'BDBT', name: 'Léxico BDB (Hebreo) + Thayer (Griego)' },
+    (pct) => {
+      if (onProgress) onProgress(55 + Math.round(pct * 0.45), `Indexando ${normalized.length.toLocaleString()} entradas (${pct}%)...`);
+    }
+  );
+  if (onProgress) onProgress(100, '¡Léxico BDB + Thayer listo sin internet!');
+  return normalized.length;
+}
+
+export async function downloadOpenScripturesPack(onProgress) {
+  if (onProgress) onProgress(5, 'Descargando Strong Hebreo (OpenScriptures)...');
+  const hebText = await fetchTextWithProgress(OS_HEBREW_URL, (p, msg) => {
+    if (onProgress) onProgress(Math.round(p * 0.45), `Hebreo: ${msg}`);
+  }, 'Hebreo');
+
+  if (onProgress) onProgress(30, 'Descargando Strong Griego (OpenScriptures)...');
+  const grkText = await fetchTextWithProgress(OS_GREEK_URL, (p, msg) => {
+    if (onProgress) onProgress(25 + Math.round(p * 0.45), `Griego: ${msg}`);
+  }, 'Griego');
+
+  if (onProgress) onProgress(55, 'Analizando diccionarios Strong...');
+  const parseJsDict = (txt) => {
+    const start = txt.indexOf('{');
+    const end = txt.lastIndexOf('}');
+    if (start === -1 || end === -1 || end <= start) {
+      throw new Error('Formato OpenScriptures inesperado');
+    }
+    return JSON.parse(txt.slice(start, end + 1));
+  };
+
+  const hebObj = parseJsDict(hebText);
+  const grkObj = parseJsDict(grkText);
+
+  const normalized = [];
+  for (const [k, v] of Object.entries(hebObj)) {
+    const entry = normalizeOpenScripturesEntry(k, v);
+    if (entry) normalized.push(entry);
+  }
+  for (const [k, v] of Object.entries(grkObj)) {
+    const entry = normalizeOpenScripturesEntry(k, v);
+    if (entry) normalized.push(entry);
+  }
+
+  await saveStrongBatch(
+    normalized,
+    { packId: 'STRONGS_OS', name: 'Diccionario Strong Conciso (Hebreo + Griego)' },
+    (pct) => {
+      if (onProgress) onProgress(55 + Math.round(pct * 0.45), `Indexando ${normalized.length.toLocaleString()} entradas (${pct}%)...`);
+    }
+  );
+  if (onProgress) onProgress(100, '¡Diccionario Strong listo sin internet!');
+  return normalized.length;
+}
+
+export async function importLocalStrongsFile(file, onProgress) {
+  const text = await file.text();
+  const data = JSON.parse(text);
+  const entries = [];
+
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      if (!item) continue;
+      if (item.topic && item.definition) {
+        const e = normalizeBdbtEntry(item);
+        if (e) entries.push(e);
+      } else {
+        const id = normalizeStrongId(item.id || item.strong || item.codigo || item.topic || item.number);
+        if (!id) continue;
+        entries.push({
+          id,
+          lang: id[0],
+          num: Number(id.slice(1)),
+          lemma: String(item.lemma || item.lexeme || item.palabra || item.hebrew || item.greek || '').trim(),
+          xlit: String(item.xlit || item.translit || item.transliteration || item.transliteracion || '').trim(),
+          pron: String(item.pron || item.pronunciation || item.pronunciacion || '').trim(),
+          pos: String(item.pos || item.tipo || '').trim(),
+          shortDef: String(item.shortDef || item.short_definition || item.definicion_corta || item.def || item.definicion || '').trim(),
+          strongsDef: String(item.strongs_def || item.definicion || item.definition || '').trim(),
+          outlineHtml: String(item.outlineHtml || '').trim(),
+          derivation: String(item.derivation || item.origen || '').trim(),
+          kjvDef: String(item.kjv_def || item.rv || '').trim(),
+          esGloss: String(item.esGloss || item.definicion || item.short_definition || '').trim(),
+          source: 'local',
+          updatedAt: Date.now()
+        });
+      }
+    }
+  } else if (data && typeof data === 'object') {
+    for (const [k, item] of Object.entries(data)) {
+      if (!item || typeof item !== 'object') continue;
+      const id = normalizeStrongId(k);
+      if (!id) continue;
+      entries.push({
+        id,
+        lang: id[0],
+        num: Number(id.slice(1)),
+        lemma: String(item.lemma || item.lexeme || item.palabra || '').trim(),
+        xlit: String(item.xlit || item.translit || item.transliteration || '').trim(),
+        pron: String(item.pron || item.pronunciation || '').trim(),
+        pos: String(item.pos || '').trim(),
+        shortDef: String(item.shortDef || item.short_definition || item.definicion || item.strongs_def || '').trim(),
+        strongsDef: String(item.strongs_def || item.definicion || item.definition || '').trim(),
+        outlineHtml: String(item.outlineHtml || '').trim(),
+        derivation: String(item.derivation || item.origen || '').trim(),
+        kjvDef: String(item.kjv_def || '').trim(),
+        esGloss: String(item.esGloss || item.definicion || '').trim(),
+        source: 'local',
+        updatedAt: Date.now()
+      });
+    }
+  }
+
+  if (entries.length === 0) {
+    throw new Error('No se encontraron entradas Strong válidas en el JSON.');
+  }
+
+  await saveStrongBatch(
+    entries,
+    { packId: `LOCAL_${Date.now()}`, name: `Diccionario Local (${file.name})` },
+    onProgress
+  );
+  return entries.length;
 }

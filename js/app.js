@@ -1,23 +1,44 @@
 import { BIBLE_BOOKS, DEFAULT_VERSIONS, getBookById, normalizeText } from './books.js';
 import {
+  clearStrongsLexicon,
   deleteFullTranslation,
   getBookmarks,
   listOfflineTranslations,
+  listStrongsPacks,
   removeBookmark,
   saveBookmark
 } from './db.js';
 import {
+  downloadBdbtLexiconPack,
+  downloadOpenScripturesPack,
   downloadTranslationOffline,
   fetchBollsCatalog,
+  findStrongOccurrences,
   getChapter,
+  getInterlinearVerseBundle,
+  getStrongDefinition,
   importLocalBibleFile,
-  searchBible
+  importLocalStrongsFile,
+  searchBible,
+  searchStrongDictionary
 } from './api.js';
 import { cleanHebrewDisplay, hasHebrew, isHebrewVersion, transliterateHebrew } from './hebrew.js';
+import { cleanGreekDisplay, hasGreek, isGreekVersion, transliterateGreek } from './greek.js';
+import {
+  buildInterlinearRows,
+  hasStrongTags,
+  isStrongCapableVersion,
+  normalizeStrongId,
+  parseTaggedVerse,
+  renderSanitizedLexiconHtml,
+  stripStrongAndHtml
+} from './strongs.js';
 
 const PREFS_KEY = 'btx_biblia_prefs_v2';
 const PREV_PREFS_KEY = 'btx_biblia_prefs_v1';
 const CATALOG_CACHE_KEY = 'btx_biblia_catalog_v1';
+const STRONG_FAVS_KEY = 'btx_strong_favs_v1';
+const STRONG_RECENT_KEY = 'btx_strong_recent_v1';
 
 const defaultPrefs = {
   book: 50,
@@ -31,7 +52,9 @@ const defaultPrefs = {
   fontSize: 18,
   showVerseNums: true,
   showTranslit: true,
-  translitStyle: 'es'
+  showStrongsInline: true,
+  translitStyle: 'es',
+  interlinearMode: 'cards'
 };
 
 const state = {
@@ -52,7 +75,16 @@ const state = {
   searchSelectedBookId: 19,
   selectedVerseAction: null,
   deferredInstallPrompt: null,
-  downloadingSet: new Set()
+  downloadingSet: new Set(),
+  // Strong's & Interlinear state
+  interlinearContext: null,
+  interlinearBundle: null,
+  strongsHistory: [],
+  currentStrongEntry: null,
+  lexiconLangFilter: 'ALL',
+  favoriteStrongs: loadIdSet(STRONG_FAVS_KEY),
+  recentStrongs: loadIdArray(STRONG_RECENT_KEY),
+  strongsDownloading: false
 };
 
 const el = {};
@@ -83,28 +115,74 @@ function savePrefs() {
   }
 }
 
+function loadIdSet(key) {
+  try {
+    const arr = JSON.parse(localStorage.getItem(key) || '[]');
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveIdSet(key, set) {
+  try {
+    localStorage.setItem(key, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore
+  }
+}
+
+function loadIdArray(key) {
+  try {
+    const arr = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function pushRecentStrong(id) {
+  state.recentStrongs = [id, ...state.recentStrongs.filter((x) => x !== id)].slice(0, 15);
+  try {
+    localStorage.setItem(STRONG_RECENT_KEY, JSON.stringify(state.recentStrongs));
+  } catch {
+    // ignore
+  }
+}
+
 function cacheDom() {
   const ids = [
     'btn-book-picker', 'current-ref-label', 'btn-version-a', 'label-version-a',
     'btn-version-b', 'label-version-b', 'btn-compare-toggle', 'btn-settings',
     'status-banner', 'main-scroll', 'chapter-testament-badge', 'chapter-title',
     'compare-layout-controls', 'btn-layout-stacked', 'btn-layout-parallel',
-    'btn-toggle-translit',
+    'btn-toggle-translit', 'btn-toggle-strongs',
     'reader-container', 'btn-prev-chapter', 'btn-next-chapter', 'chapter-source-tag',
     'search-form', 'search-input', 'btn-clear-search', 'search-version-select',
     'search-exact-word', 'search-status', 'search-results',
     'search-books-explorer', 'search-books-count', 'search-books-options',
     'search-chapters-panel', 'search-selected-book-label', 'search-chapters-count',
     'search-chapters-circles',
+    'lexicon-status-badge', 'lexicon-search-form', 'lexicon-search-input',
+    'btn-clear-lexicon-search', 'lexicon-lang-tabs', 'btn-goto-strong-download',
+    'lexicon-quick-chips', 'lexicon-search-status', 'lexicon-results',
+    'strongs-offline-count-badge', 'badge-pack-bdbt', 'sub-pack-bdbt', 'prog-wrap-bdbt',
+    'prog-fill-bdbt', 'btn-dl-bdbt', 'badge-pack-os', 'sub-pack-os', 'prog-wrap-os',
+    'prog-fill-os', 'btn-dl-os', 'input-import-strongs', 'btn-clear-strongs',
     'btn-pwa-install', 'btn-load-catalog', 'versions-manager-list',
     'input-import-json', 'bookmarks-list',
     'modal-book', 'modal-book-title', 'modal-book-tabs', 'book-step', 'chapter-step', 'book-filter-input',
     'book-testament-tabs', 'books-grid', 'btn-back-to-books', 'selected-book-name',
     'chapters-grid', 'modal-version', 'modal-version-title', 'version-filter-input',
     'modal-version-lang-tabs', 'version-picker-list', 'modal-settings', 'font-size-label', 'btn-font-dec',
-    'btn-font-inc', 'toggle-verse-nums', 'toggle-translit', 'modal-verse', 'verse-action-ref',
-    'verse-action-preview', 'btn-verse-copy', 'btn-verse-copy-both',
-    'btn-verse-share', 'btn-verse-bookmark', 'toast', 'meta-theme-color'
+    'btn-font-inc', 'toggle-verse-nums', 'toggle-strongs-inline', 'toggle-translit',
+    'modal-verse', 'verse-action-ref', 'verse-action-preview', 'btn-verse-interlinear',
+    'btn-verse-copy', 'btn-verse-copy-both', 'btn-verse-share', 'btn-verse-bookmark',
+    'modal-interlinear', 'btn-interlinear-prev', 'interlinear-ref-title', 'btn-interlinear-next',
+    'interlinear-view-tabs', 'interlinear-body',
+    'modal-strongs', 'btn-strongs-back', 'strongs-modal-id', 'strongs-modal-lang',
+    'btn-strongs-fav', 'btn-strongs-copy', 'strongs-modal-body',
+    'toast', 'meta-theme-color'
   ];
   for (const id of ids) {
     el[id] = document.getElementById(id);
@@ -117,7 +195,7 @@ function showToast(msg) {
   clearTimeout(showToast._timer);
   showToast._timer = setTimeout(() => {
     el['toast'].classList.add('hidden');
-  }, 2400);
+  }, 2500);
 }
 
 function escapeHtml(str) {
@@ -129,7 +207,18 @@ function escapeHtml(str) {
 }
 
 function applyAppearance() {
-  const { theme, font, fontSize, showVerseNums, showTranslit, translitStyle, compareMode, compareLayout } = state.prefs;
+  const {
+    theme,
+    font,
+    fontSize,
+    showVerseNums,
+    showTranslit,
+    showStrongsInline,
+    translitStyle,
+    compareMode,
+    compareLayout,
+    interlinearMode
+  } = state.prefs;
   document.documentElement.setAttribute('data-theme', theme);
   document.documentElement.setAttribute('data-font', font);
   document.documentElement.style.setProperty('--reader-size', `${fontSize}px`);
@@ -143,8 +232,10 @@ function applyAppearance() {
   el['meta-theme-color'].setAttribute('content', themeColors[theme] || '#0b1324');
   el['font-size-label'].textContent = `${fontSize}px`;
   el['toggle-verse-nums'].checked = showVerseNums;
+  if (el['toggle-strongs-inline']) el['toggle-strongs-inline'].checked = showStrongsInline;
   if (el['toggle-translit']) el['toggle-translit'].checked = showTranslit;
   if (el['btn-toggle-translit']) el['btn-toggle-translit'].classList.toggle('active', showTranslit);
+  if (el['btn-toggle-strongs']) el['btn-toggle-strongs'].classList.toggle('active', showStrongsInline);
   el['reader-container'].classList.toggle('hide-verse-nums', !showVerseNums);
 
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
@@ -156,6 +247,11 @@ function applyAppearance() {
   document.querySelectorAll('[data-translit-style]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.translitStyle === translitStyle);
   });
+  if (el['interlinear-view-tabs']) {
+    el['interlinear-view-tabs'].querySelectorAll('[data-il-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.ilMode === interlinearMode);
+    });
+  }
 
   el['btn-compare-toggle'].setAttribute('aria-pressed', String(compareMode));
   el['btn-version-b'].classList.toggle('hidden', !compareMode);
@@ -177,7 +273,7 @@ function updateHeaderLabels() {
 
 function updateNetworkBanner() {
   if (!navigator.onLine) {
-    el['status-banner'].textContent = 'Sin conexión a internet — mostrando capítulos guardados y versiones offline';
+    el['status-banner'].textContent = 'Sin conexión a internet — mostrando capítulos guardados, diccionario Strong y versiones offline';
     el['status-banner'].classList.remove('hidden');
   } else {
     el['status-banner'].classList.add('hidden');
@@ -194,6 +290,7 @@ async function refreshOfflineAndBookmarks() {
         short_name: item.short_name,
         full_name: item.full_name,
         language: item.language || 'local',
+        hasStrongs: Boolean(item.hasStrongs),
         label: item.language === 'en' ? 'English' : 'Local/Offline'
       });
     }
@@ -208,6 +305,49 @@ async function refreshOfflineAndBookmarks() {
   renderSearchVersionSelect();
   renderVersionsManager();
   renderBookmarksList();
+  await refreshStrongsOfflineStatus();
+}
+
+async function refreshStrongsOfflineStatus() {
+  try {
+    const stats = await listStrongsPacks();
+    const hasBdbt = stats.packs.some((p) => p.packId === 'BDBT');
+    const hasOs = stats.packs.some((p) => p.packId === 'STRONGS_OS');
+
+    const label =
+      stats.dbEntries > 0
+        ? `${stats.totalEntries.toLocaleString()} entradas offline`
+        : `${stats.starterEntries} iniciales (Online + Caché)`;
+
+    if (el['lexicon-status-badge']) {
+      el['lexicon-status-badge'].textContent = label;
+      el['lexicon-status-badge'].className = `badge ${stats.dbEntries > 500 ? 'badge-ok' : 'badge-accent'}`;
+    }
+    if (el['strongs-offline-count-badge']) {
+      el['strongs-offline-count-badge'].textContent = label;
+      el['strongs-offline-count-badge'].className = `badge ${stats.dbEntries > 500 ? 'badge-ok' : 'badge-accent'}`;
+    }
+
+    if (el['badge-pack-bdbt']) {
+      el['badge-pack-bdbt'].textContent = hasBdbt ? 'Offline ✓' : 'BLB · ~10.5 MB';
+      el['badge-pack-bdbt'].className = `badge ${hasBdbt ? 'badge-ok' : ''}`;
+      if (el['btn-dl-bdbt'] && !state.strongsDownloading) {
+        el['btn-dl-bdbt'].textContent = hasBdbt ? 'Actualizado ✓' : 'Descargar';
+      }
+    }
+    if (el['badge-pack-os']) {
+      el['badge-pack-os'].textContent = hasOs ? 'Offline ✓' : 'H+G · ~2.8 MB';
+      el['badge-pack-os'].className = `badge ${hasOs ? 'badge-ok' : ''}`;
+      if (el['btn-dl-os'] && !state.strongsDownloading) {
+        el['btn-dl-os'].textContent = hasOs ? 'Actualizado ✓' : 'Descargar';
+      }
+    }
+    if (el['btn-clear-strongs']) {
+      el['btn-clear-strongs'].classList.toggle('hidden', stats.dbEntries === 0);
+    }
+  } catch {
+    // ignore stats error
+  }
 }
 
 function getOfflineMeta(shortName) {
@@ -238,6 +378,9 @@ function matchesLangFilter(v, filter) {
   if (filter === 'he') {
     return isHebrewVersion(v.short_name, [v]) || v.language === 'he' || normalizeText(v.language).includes('hebr') || v.dir === 'rtl';
   }
+  if (filter === 'el') {
+    return isGreekVersion(v.short_name, [v]) || v.language === 'el' || normalizeText(v.language).includes('greek') || normalizeText(v.language).includes('grieg');
+  }
   return true;
 }
 
@@ -245,26 +388,106 @@ function bookmarkKey(book, chapter, verse) {
   return `${book}:${chapter}:${verse}`;
 }
 
-function createVerseContentFragment(rawText) {
+function buildInlineStrongDom(rawText, bookId) {
   const frag = document.createDocumentFragment();
-  if (hasHebrew(rawText)) {
+  const { tokens, footnotes } = parseTaggedVerse(rawText, bookId);
+
+  for (const tok of tokens) {
+    if (tok.type === 'space') {
+      frag.appendChild(document.createTextNode(' '));
+      continue;
+    }
+
+    if (tok.strongs.length > 0) {
+      const wrap = document.createElement('span');
+      wrap.className = 'strong-word';
+      wrap.textContent = tok.word;
+
+      for (const sid of tok.strongs) {
+        const sup = document.createElement('sup');
+        sup.className = 'strong-tag';
+        sup.textContent = sid;
+        sup.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openStrongLexiconModal(sid, { resetHistory: true });
+        });
+        wrap.appendChild(sup);
+      }
+
+      wrap.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openStrongLexiconModal(tok.strongs[0], { resetHistory: true });
+      });
+
+      frag.appendChild(wrap);
+      if (tok.trailingPunct) {
+        frag.appendChild(document.createTextNode(tok.trailingPunct));
+      }
+    } else {
+      frag.appendChild(document.createTextNode(`${tok.word}${tok.trailingPunct || ''}`));
+    }
+  }
+
+  if (footnotes.length > 0) {
+    const fnEl = document.createElement('div');
+    fnEl.className = 'verse-footnotes';
+    fnEl.textContent = footnotes.join(' · ');
+    frag.appendChild(fnEl);
+  }
+
+  return frag;
+}
+
+function createVerseContentFragment(rawText, bookId = state.prefs.book) {
+  const frag = document.createDocumentFragment();
+  const plain = stripStrongAndHtml(rawText);
+  const useInlineStrongs = state.prefs.showStrongsInline && hasStrongTags(rawText);
+
+  if (hasHebrew(plain)) {
     const hebEl = document.createElement('div');
     hebEl.className = 'hebrew-text';
     hebEl.dir = 'rtl';
     hebEl.lang = 'he';
-    hebEl.textContent = cleanHebrewDisplay(rawText);
+    if (useInlineStrongs) {
+      hebEl.appendChild(buildInlineStrongDom(rawText, bookId));
+    } else {
+      hebEl.textContent = cleanHebrewDisplay(rawText);
+    }
     frag.appendChild(hebEl);
 
     if (state.prefs.showTranslit) {
       const trEl = document.createElement('div');
       trEl.className = 'translit-text';
       trEl.dir = 'ltr';
-      trEl.textContent = transliterateHebrew(rawText, state.prefs.translitStyle);
+      trEl.textContent = transliterateHebrew(plain, state.prefs.translitStyle);
+      frag.appendChild(trEl);
+    }
+  } else if (hasGreek(plain)) {
+    const grkEl = document.createElement('div');
+    grkEl.className = 'greek-text';
+    grkEl.dir = 'ltr';
+    grkEl.lang = 'el';
+    if (useInlineStrongs) {
+      grkEl.appendChild(buildInlineStrongDom(rawText, bookId));
+    } else {
+      grkEl.textContent = cleanGreekDisplay(rawText);
+    }
+    frag.appendChild(grkEl);
+
+    if (state.prefs.showTranslit) {
+      const trEl = document.createElement('div');
+      trEl.className = 'translit-text';
+      trEl.dir = 'ltr';
+      trEl.textContent = transliterateGreek(plain, state.prefs.translitStyle);
       frag.appendChild(trEl);
     }
   } else {
     const txtEl = document.createElement('div');
-    txtEl.textContent = rawText;
+    if (useInlineStrongs) {
+      txtEl.appendChild(buildInlineStrongDom(rawText, bookId));
+    } else {
+      txtEl.textContent = plain;
+    }
     frag.appendChild(txtEl);
   }
   return frag;
@@ -312,6 +535,7 @@ async function loadCurrentChapter() {
     state.activeChapterA = [];
     state.activeChapterB = [];
     el['btn-toggle-translit'].classList.add('hidden');
+    el['btn-toggle-strongs'].classList.add('hidden');
     const box = document.createElement('div');
     box.className = 'empty-state';
     const p1 = document.createElement('p');
@@ -332,20 +556,28 @@ function renderChapterVerses() {
   const container = el['reader-container'];
   container.innerHTML = '';
 
-  const hasAnyHebrew =
-    state.activeChapterA.some((v) => hasHebrew(v.text)) ||
-    (compareMode && state.activeChapterB.some((v) => hasHebrew(v.text)));
-  el['btn-toggle-translit'].classList.toggle('hidden', !hasAnyHebrew);
+  const hasAnyOrig =
+    state.activeChapterA.some((v) => hasHebrew(v.text) || hasGreek(v.text)) ||
+    (compareMode && state.activeChapterB.some((v) => hasHebrew(v.text) || hasGreek(v.text)));
+  el['btn-toggle-translit'].classList.toggle('hidden', !hasAnyOrig);
+
+  const hasAnyStrongs =
+    state.activeChapterA.some((v) => hasStrongTags(v.text)) ||
+    (compareMode && state.activeChapterB.some((v) => hasStrongTags(v.text)));
+  el['btn-toggle-strongs'].classList.toggle('hidden', !hasAnyStrongs);
 
   if (!state.activeChapterA.length) return;
 
   const frag = document.createDocumentFragment();
+  const useInlineStrongs = state.prefs.showStrongsInline;
 
   if (!compareMode) {
     for (const v of state.activeChapterA) {
-      const isHeb = hasHebrew(v.text);
+      const plain = stripStrongAndHtml(v.text);
+      const isHeb = hasHebrew(plain);
+      const isGrk = hasGreek(plain);
       const row = document.createElement('div');
-      row.className = `verse-row${isHeb ? ' is-hebrew' : ''}`;
+      row.className = `verse-row${isHeb ? ' is-hebrew' : ''}${isGrk ? ' is-greek' : ''}`;
       row.dataset.verse = String(v.verse);
       if (state.bookmarks.has(bookmarkKey(book, chapter, v.verse))) {
         row.classList.add('bookmarked');
@@ -355,6 +587,8 @@ function renderChapterVerses() {
       num.className = 'verse-num';
       num.textContent = String(v.verse);
 
+      const verseHasStrongs = useInlineStrongs && hasStrongTags(v.text);
+
       if (isHeb) {
         const line = document.createElement('div');
         line.className = 'hebrew-verse-header';
@@ -362,7 +596,11 @@ function renderChapterVerses() {
         hebEl.className = 'hebrew-text';
         hebEl.dir = 'rtl';
         hebEl.lang = 'he';
-        hebEl.textContent = cleanHebrewDisplay(v.text);
+        if (verseHasStrongs) {
+          hebEl.appendChild(buildInlineStrongDom(v.text, book));
+        } else {
+          hebEl.textContent = cleanHebrewDisplay(v.text);
+        }
         line.append(num, hebEl);
         row.appendChild(line);
 
@@ -370,12 +608,34 @@ function renderChapterVerses() {
           const trEl = document.createElement('div');
           trEl.className = 'translit-text';
           trEl.dir = 'ltr';
-          trEl.textContent = transliterateHebrew(v.text, state.prefs.translitStyle);
+          trEl.textContent = transliterateHebrew(plain, state.prefs.translitStyle);
+          row.appendChild(trEl);
+        }
+      } else if (isGrk) {
+        const grkEl = document.createElement('span');
+        grkEl.className = 'greek-text';
+        grkEl.lang = 'el';
+        if (verseHasStrongs) {
+          grkEl.appendChild(buildInlineStrongDom(v.text, book));
+        } else {
+          grkEl.textContent = cleanGreekDisplay(v.text);
+        }
+        row.append(num, grkEl);
+
+        if (state.prefs.showTranslit) {
+          const trEl = document.createElement('div');
+          trEl.className = 'translit-text';
+          trEl.dir = 'ltr';
+          trEl.textContent = transliterateGreek(plain, state.prefs.translitStyle);
           row.appendChild(trEl);
         }
       } else {
         const txt = document.createElement('span');
-        txt.textContent = v.text;
+        if (verseHasStrongs) {
+          txt.appendChild(buildInlineStrongDom(v.text, book));
+        } else {
+          txt.textContent = plain;
+        }
         row.append(num, txt);
       }
 
@@ -410,12 +670,13 @@ function renderChapterVerses() {
       grid.className = `compare-grid ${compareLayout === 'parallel' ? 'parallel' : ''}`;
 
       const textA = mapA.get(vNum) || '—';
+      const plainA = stripStrongAndHtml(textA);
       const colA = document.createElement('div');
-      colA.className = `compare-col primary${hasHebrew(textA) ? ' is-hebrew' : ''}`;
+      colA.className = `compare-col primary${hasHebrew(plainA) ? ' is-hebrew' : ''}`;
       const tagA = document.createElement('div');
       tagA.className = 'version-tag';
-      tagA.textContent = hasHebrew(textA) ? `${versionA} · Hebreo` : versionA;
-      colA.append(tagA, createVerseContentFragment(textA));
+      tagA.textContent = hasHebrew(plainA) ? `${versionA} · Hebreo` : hasGreek(plainA) ? `${versionA} · Griego` : versionA;
+      colA.append(tagA, createVerseContentFragment(textA, book));
 
       const fallbackBMsg = state.activeChapterBError
         ? state.activeChapterBError
@@ -423,12 +684,13 @@ function renderChapterVerses() {
           ? 'No disponible en esta versión'
           : 'Sin conexión';
       const textB = mapB.get(vNum) || fallbackBMsg;
+      const plainB = stripStrongAndHtml(textB);
       const colB = document.createElement('div');
-      colB.className = `compare-col${hasHebrew(textB) ? ' is-hebrew' : ''}`;
+      colB.className = `compare-col${hasHebrew(plainB) ? ' is-hebrew' : ''}`;
       const tagB = document.createElement('div');
       tagB.className = 'version-tag';
-      tagB.textContent = hasHebrew(textB) ? `${versionB} · Hebreo` : versionB;
-      colB.append(tagB, createVerseContentFragment(textB));
+      tagB.textContent = hasHebrew(plainB) ? `${versionB} · Hebreo` : hasGreek(plainB) ? `${versionB} · Griego` : versionB;
+      colB.append(tagB, createVerseContentFragment(textB, book));
 
       grid.append(colA, colB);
       card.append(head, grid);
@@ -499,9 +761,13 @@ function switchView(viewName) {
     }
     renderSearchExplorer();
   }
+  if (viewName === 'lexicon') {
+    runLexiconSearch();
+  }
   if (viewName === 'library') {
     renderVersionsManager();
     renderBookmarksList();
+    refreshStrongsOfflineStatus();
   }
 }
 
@@ -667,12 +933,17 @@ function renderVersionPickerList() {
 
     const badge = document.createElement('span');
     const isOffline = Boolean(getOfflineMeta(v.short_name));
-    badge.className = `badge ${isOffline ? 'badge-ok' : ''}`;
+    const hasStr = isStrongCapableVersion(v.short_name, [v]);
+    badge.className = `badge ${isOffline ? 'badge-ok' : hasStr ? 'badge-accent' : ''}`;
     badge.textContent = isOffline
-      ? 'Offline ✓'
-      : isHebrewVersion(v.short_name, [v])
-        ? 'Hebreo + Translit'
-        : 'Online';
+      ? (hasStr ? 'Offline · Strong ✓' : 'Offline ✓')
+      : hasStr
+        ? 'Strong (BLB)'
+        : isHebrewVersion(v.short_name, [v])
+          ? 'Hebreo + Translit'
+          : isGreekVersion(v.short_name, [v])
+            ? 'Griego + Translit'
+            : 'Online';
 
     btn.append(left, badge);
     btn.addEventListener('click', () => {
@@ -695,35 +966,50 @@ async function openVerseActionModal(verseNum) {
   const vA = state.activeChapterA.find((x) => x.verse === verseNum);
   const vB = state.activeChapterB.find((x) => x.verse === verseNum);
   const ref = `${bookObj.nameEs} ${chapter}:${verseNum}`;
+  const plainA = vA ? stripStrongAndHtml(vA.text) : '';
+  const plainB = vB ? stripStrongAndHtml(vB.text) : '';
 
   state.selectedVerseAction = {
     book,
     chapter,
     verse: verseNum,
     ref,
-    textA: vA ? vA.text : '',
-    textB: vB ? vB.text : ''
+    textA: plainA,
+    textB: plainB
   };
 
   el['verse-action-ref'].textContent = `${ref} (${versionA})`;
   const previewEl = el['verse-action-preview'];
   previewEl.innerHTML = '';
-  if (vA && hasHebrew(vA.text)) {
+  if (plainA && hasHebrew(plainA)) {
     const hebSpan = document.createElement('div');
     hebSpan.className = 'hebrew-text';
     hebSpan.dir = 'rtl';
     hebSpan.lang = 'he';
-    hebSpan.textContent = cleanHebrewDisplay(vA.text);
+    hebSpan.textContent = cleanHebrewDisplay(plainA);
     previewEl.appendChild(hebSpan);
     if (showTranslit) {
       const trSpan = document.createElement('div');
       trSpan.className = 'translit-text';
       trSpan.dir = 'ltr';
-      trSpan.textContent = transliterateHebrew(vA.text, translitStyle);
+      trSpan.textContent = transliterateHebrew(plainA, translitStyle);
+      previewEl.appendChild(trSpan);
+    }
+  } else if (plainA && hasGreek(plainA)) {
+    const grkSpan = document.createElement('div');
+    grkSpan.className = 'greek-text';
+    grkSpan.lang = 'el';
+    grkSpan.textContent = cleanGreekDisplay(plainA);
+    previewEl.appendChild(grkSpan);
+    if (showTranslit) {
+      const trSpan = document.createElement('div');
+      trSpan.className = 'translit-text';
+      trSpan.dir = 'ltr';
+      trSpan.textContent = transliterateGreek(plainA, translitStyle);
       previewEl.appendChild(trSpan);
     }
   } else {
-    previewEl.textContent = vA ? vA.text : '';
+    previewEl.textContent = plainA;
   }
 
   el['btn-verse-copy-both'].classList.toggle('hidden', !compareMode || !vB);
@@ -735,6 +1021,631 @@ async function openVerseActionModal(verseNum) {
   openModal('modal-verse');
 }
 
+/* ---------- BLB INTERLINEAR STUDY MODAL ---------- */
+async function openInterlinearModal(book, chapter, verse) {
+  const bObj = getBookById(book);
+  const bNum = Number(book);
+  const cNum = Number(chapter);
+  const vNum = Number(verse);
+
+  state.interlinearContext = { book: bNum, chapter: cNum, verse: vNum };
+  el['interlinear-ref-title'].textContent = `${bObj.nameEs} ${cNum}:${vNum}`;
+  el['interlinear-body'].innerHTML = '<div class="loading-box">Cargando análisis interlineal Hebreo/Griego y códigos Strong...</div>';
+  openModal('modal-interlinear');
+
+  try {
+    const bundle = await getInterlinearVerseBundle(bNum, cNum, vNum);
+    state.interlinearBundle = bundle;
+
+    const maxV = Math.max(bundle.totalChapterVerses || 0, state.activeChapterA.length || 0, vNum);
+    el['btn-interlinear-prev'].disabled = vNum <= 1;
+    el['btn-interlinear-next'].disabled = vNum >= maxV;
+
+    renderInterlinearBody();
+  } catch (err) {
+    el['interlinear-body'].innerHTML = `<div class="empty-state">No se pudo cargar el estudio interlineal: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderInterlinearBody() {
+  const ctx = state.interlinearContext;
+  const bundle = state.interlinearBundle;
+  if (!ctx || !bundle) return;
+
+  const container = el['interlinear-body'];
+  container.innerHTML = '';
+
+  const isOT = ctx.book <= 39;
+  const activeVerseObj = state.activeChapterA.find((x) => Number(x.verse) === ctx.verse);
+  const activePlain = activeVerseObj ? stripStrongAndHtml(activeVerseObj.text) : '';
+  const origPlain = stripStrongAndHtml(bundle.origVerse);
+
+  // 1. Context Header Card
+  const contextCard = document.createElement('div');
+  contextCard.className = 'il-context-card';
+
+  if (activePlain && state.prefs.versionA !== bundle.origVersion) {
+    const refDiv = document.createElement('div');
+    refDiv.className = 'il-context-ref-verse';
+    const tag = document.createElement('span');
+    tag.className = 'version-tag';
+    tag.textContent = state.prefs.versionA;
+    const txt = document.createElement('div');
+    txt.textContent = activePlain;
+    refDiv.append(tag, txt);
+    contextCard.appendChild(refDiv);
+  }
+
+  if (origPlain) {
+    const origDiv = document.createElement('div');
+    origDiv.className = 'il-context-original';
+    const tag = document.createElement('span');
+    tag.className = 'version-tag';
+    tag.textContent = isOT ? `${bundle.origVersion} · Texto Masorético` : `${bundle.origVersion} · Griego NT`;
+
+    const origLine = document.createElement('div');
+    origLine.className = isOT ? 'hebrew-text' : 'greek-text';
+    if (isOT) {
+      origLine.dir = 'rtl';
+      origLine.lang = 'he';
+      origLine.textContent = cleanHebrewDisplay(origPlain);
+    } else {
+      origLine.lang = 'el';
+      origLine.textContent = cleanGreekDisplay(origPlain);
+    }
+
+    const trLine = document.createElement('div');
+    trLine.className = 'translit-text';
+    trLine.textContent = isOT
+      ? transliterateHebrew(origPlain, state.prefs.translitStyle)
+      : transliterateGreek(origPlain, state.prefs.translitStyle);
+
+    origDiv.append(tag, origLine, trLine);
+    contextCard.appendChild(origDiv);
+  } else if (bundle.kjvVerse) {
+    const fallbackNote = document.createElement('div');
+    fallbackNote.className = 'muted small';
+    fallbackNote.textContent = 'Modo offline: mostrando interlineal reconstruido desde KJV + Léxico Strong.';
+    contextCard.appendChild(fallbackNote);
+  }
+
+  container.appendChild(contextCard);
+
+  // 2. Word-by-word rows
+  const rows = buildInterlinearRows(
+    ctx.book,
+    bundle.origVerse,
+    bundle.kjvVerse,
+    bundle.lexiconMap,
+    state.prefs.translitStyle
+  );
+
+  if (rows.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = navigator.onLine
+      ? 'No se encontraron datos interlineales para este versículo.'
+      : 'Estás sin conexión y este capítulo aún no está guardado en WLCa/TISCH/KJV. Descárgalos en Biblioteca para uso offline.';
+    container.appendChild(empty);
+    return;
+  }
+
+  if (state.prefs.interlinearMode === 'table') {
+    const wrap = document.createElement('div');
+    wrap.className = 'il-table-wrap';
+    const table = document.createElement('table');
+    table.className = 'il-table';
+    table.innerHTML = `<thead><tr><th>${isOT ? 'Hebreo' : 'Griego'}</th><th>Translit.</th><th>Strong</th><th>Glosa / Significado</th></tr></thead>`;
+    const tbody = document.createElement('tbody');
+
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      tr.className = 'il-tr-row';
+
+      const tdOrig = document.createElement('td');
+      const origSpan = document.createElement('span');
+      origSpan.className = `il-orig-word ${r.lang === 'H' ? 'is-hebrew' : 'is-greek'}`;
+      origSpan.textContent = r.original;
+      tdOrig.appendChild(origSpan);
+
+      const tdTranslit = document.createElement('td');
+      tdTranslit.className = 'il-translit';
+      tdTranslit.textContent = r.translit || '—';
+
+      const tdStrong = document.createElement('td');
+      if (r.strongs.length > 0) {
+        for (const sid of r.strongs) {
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = `strong-pill ${sid.startsWith('G') ? 'is-greek' : ''}`;
+          pill.textContent = sid;
+          pill.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openStrongLexiconModal(sid, { resetHistory: true });
+          });
+          tdStrong.appendChild(pill);
+        }
+      } else {
+        tdStrong.textContent = '—';
+      }
+
+      const tdGloss = document.createElement('td');
+      const glossParts = [];
+      if (r.esGloss) {
+        const esSpan = document.createElement('strong');
+        esSpan.textContent = r.esGloss;
+        tdGloss.appendChild(esSpan);
+        if (r.kjvGloss) {
+          tdGloss.appendChild(document.createTextNode(` · ${r.kjvGloss}`));
+        }
+      } else {
+        tdGloss.textContent = r.kjvGloss || r.shortDef || '—';
+      }
+      void glossParts;
+
+      tr.append(tdOrig, tdTranslit, tdStrong, tdGloss);
+      if (r.strongs.length > 0) {
+        tr.addEventListener('click', () => openStrongLexiconModal(r.strongs[0], { resetHistory: true }));
+      }
+      tbody.appendChild(tr);
+    }
+
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    container.appendChild(wrap);
+  } else {
+    const list = document.createElement('div');
+    list.className = 'il-cards-list';
+
+    for (const r of rows) {
+      const card = document.createElement('div');
+      card.className = 'il-card';
+
+      const left = document.createElement('div');
+      left.className = 'il-card-left';
+
+      const top = document.createElement('div');
+      top.className = 'il-card-top';
+      const origSpan = document.createElement('span');
+      origSpan.className = `il-orig-word ${r.lang === 'H' ? 'is-hebrew' : 'is-greek'}`;
+      origSpan.textContent = r.original;
+      const trSpan = document.createElement('span');
+      trSpan.className = 'il-translit';
+      trSpan.textContent = r.translit || '';
+      top.append(origSpan, trSpan);
+
+      const gloss = document.createElement('div');
+      gloss.className = 'il-gloss';
+      if (r.esGloss) {
+        const esEl = document.createElement('span');
+        esEl.className = 'es-gloss';
+        esEl.textContent = r.esGloss;
+        gloss.appendChild(esEl);
+        if (r.kjvGloss) {
+          gloss.appendChild(document.createTextNode(` · KJV: ${r.kjvGloss}`));
+        }
+      } else {
+        gloss.textContent = r.kjvGloss || r.shortDef || 'Toca para ver léxico';
+      }
+
+      left.append(top, gloss);
+
+      const right = document.createElement('div');
+      right.className = 'il-card-right';
+      for (const sid of r.strongs) {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = `strong-pill ${sid.startsWith('G') ? 'is-greek' : ''}`;
+        pill.textContent = sid;
+        pill.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openStrongLexiconModal(sid, { resetHistory: true });
+        });
+        right.appendChild(pill);
+      }
+
+      card.append(left, right);
+      if (r.strongs.length > 0) {
+        card.addEventListener('click', () => openStrongLexiconModal(r.strongs[0], { resetHistory: true }));
+      }
+      list.appendChild(card);
+    }
+
+    container.appendChild(list);
+  }
+}
+
+/* ---------- BLB STRONG'S LEXICON MODAL ---------- */
+async function openStrongLexiconModal(rawId, options = {}) {
+  const id = normalizeStrongId(rawId);
+  if (!id) return;
+
+  if (options.resetHistory) {
+    state.strongsHistory = [];
+  } else if (state.currentStrongEntry && state.currentStrongEntry.id !== id && !options.isBack) {
+    state.strongsHistory.push(state.currentStrongEntry.id);
+  }
+
+  pushRecentStrong(id);
+
+  el['btn-strongs-back'].classList.toggle('hidden', state.strongsHistory.length === 0);
+  el['strongs-modal-id'].textContent = id;
+  el['strongs-modal-lang'].textContent = id.startsWith('H') ? 'Hebreo (AT)' : 'Griego (NT)';
+  updateStrongFavButton(id);
+
+  el['strongs-modal-body'].innerHTML = '<div class="loading-box">Consultando Diccionario Strong...</div>';
+  openModal('modal-strongs');
+
+  try {
+    const entry = await getStrongDefinition(id, true);
+    state.currentStrongEntry = entry || { id, lang: id[0], num: Number(id.slice(1)) };
+    renderStrongModalBody(entry, id);
+  } catch (err) {
+    el['strongs-modal-body'].innerHTML = `<div class="empty-state">Error al cargar ${escapeHtml(id)}: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function updateStrongFavButton(id) {
+  const isFav = state.favoriteStrongs.has(id);
+  el['btn-strongs-fav'].textContent = isFav ? '★' : '☆';
+  el['btn-strongs-fav'].style.color = isFav ? 'var(--gold)' : '';
+}
+
+function speakPronunciation(entry) {
+  if (!('speechSynthesis' in window)) {
+    showToast('Tu navegador no soporta audio de pronunciación.');
+    return;
+  }
+  const textToSpeak = entry.pron
+    ? entry.pron.replace(/['’-]/g, ' ')
+    : entry.xlit || entry.lemma || entry.id;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(textToSpeak);
+    utter.rate = 0.85;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    showToast('No se pudo reproducir la pronunciación.');
+  }
+}
+
+function renderStrongModalBody(entry, requestedId) {
+  const body = el['strongs-modal-body'];
+  body.innerHTML = '';
+
+  if (!entry) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.innerHTML = `<p>No se encontró la entrada <strong>${escapeHtml(requestedId)}</strong> en caché local.</p>
+      <p class="muted small">Conéctate a internet o descarga el Léxico BDB+Thayer en Biblioteca para consultar las 14,000+ entradas offline.</p>`;
+    body.appendChild(empty);
+    return;
+  }
+
+  const isHeb = entry.lang === 'H';
+  const onRefClick = (targetId) => openStrongLexiconModal(targetId, { resetHistory: false });
+
+  // 1. Hero Card
+  const hero = document.createElement('div');
+  hero.className = 'lex-hero-card';
+
+  const heroTop = document.createElement('div');
+  heroTop.className = 'lex-hero-top';
+
+  const leftInfo = document.createElement('div');
+  const lemmaEl = document.createElement('div');
+  lemmaEl.className = `lex-lemma ${isHeb ? 'is-hebrew' : 'is-greek'}`;
+  lemmaEl.textContent = entry.lemma || requestedId;
+
+  const metaLine = document.createElement('div');
+  metaLine.className = 'lex-meta-line';
+  if (entry.xlit) {
+    const xlitEl = document.createElement('span');
+    xlitEl.innerHTML = `<strong>Transliteración:</strong> <em>${escapeHtml(entry.xlit)}</em>`;
+    metaLine.appendChild(xlitEl);
+  }
+  if (entry.pron) {
+    const pronEl = document.createElement('span');
+    pronEl.className = 'lex-phonetic';
+    pronEl.textContent = `/${entry.pron}/`;
+    metaLine.appendChild(pronEl);
+  }
+  leftInfo.append(lemmaEl, metaLine);
+
+  const speakBtn = document.createElement('button');
+  speakBtn.type = 'button';
+  speakBtn.className = 'btn-outline-sm';
+  speakBtn.textContent = '🔊 Pronunciar';
+  speakBtn.addEventListener('click', () => speakPronunciation(entry));
+
+  heroTop.append(leftInfo, speakBtn);
+  hero.appendChild(heroTop);
+
+  const badgesRow = document.createElement('div');
+  badgesRow.className = 'lex-meta-line';
+  if (entry.pos) {
+    const posBadge = document.createElement('span');
+    posBadge.className = 'badge badge-accent';
+    posBadge.textContent = entry.pos;
+    badgesRow.appendChild(posBadge);
+  }
+  if (entry.twotOrTdnt) {
+    const twBadge = document.createElement('span');
+    twBadge.className = 'badge';
+    twBadge.textContent = entry.twotOrTdnt;
+    badgesRow.appendChild(twBadge);
+  }
+  const srcBadge = document.createElement('span');
+  srcBadge.className = 'badge';
+  srcBadge.textContent =
+    entry.source === 'bdbt'
+      ? 'BDB / Thayer (BLB)'
+      : entry.source === 'openscriptures'
+        ? 'Strong (OpenScriptures)'
+        : entry.source === 'local'
+          ? 'Diccionario Local'
+          : 'Inicial Offline';
+  badgesRow.appendChild(srcBadge);
+  hero.appendChild(badgesRow);
+  body.appendChild(hero);
+
+  // 2. Short Definition / Spanish Gloss
+  if (entry.esGloss || entry.shortDef) {
+    const sec = document.createElement('div');
+    sec.className = 'lex-section';
+    const title = document.createElement('h4');
+    title.className = 'lex-section-title';
+    title.textContent = 'Significado Principal';
+    sec.appendChild(title);
+
+    if (entry.esGloss) {
+      const esP = document.createElement('p');
+      esP.className = 'lex-es-highlight';
+      esP.textContent = entry.esGloss;
+      sec.appendChild(esP);
+    }
+    if (entry.shortDef) {
+      const shP = document.createElement('p');
+      shP.className = 'muted small';
+      shP.style.margin = '0';
+      shP.textContent = `Glosa léxica: ${entry.shortDef}`;
+      sec.appendChild(shP);
+    }
+    body.appendChild(sec);
+  }
+
+  // 3. BDB / Thayer Outline of Biblical Usage
+  if (entry.outlineHtml) {
+    const sec = document.createElement('div');
+    sec.className = 'lex-section';
+    const title = document.createElement('h4');
+    title.className = 'lex-section-title';
+    title.textContent = isHeb ? 'Esquema BDB (Brown-Driver-Briggs)' : 'Esquema Léxico de Thayer';
+    const content = document.createElement('div');
+    content.className = 'bdb-outline';
+    content.appendChild(renderSanitizedLexiconHtml(entry.outlineHtml, onRefClick));
+    sec.append(title, content);
+    body.appendChild(sec);
+  }
+
+  // 4. Strong's Concise Definition & KJV Renderings
+  if (entry.strongsDef || entry.kjvDef) {
+    const sec = document.createElement('div');
+    sec.className = 'lex-section';
+    const title = document.createElement('h4');
+    title.className = 'lex-section-title';
+    title.textContent = 'Definición de Strong y Usos';
+    sec.appendChild(title);
+
+    if (entry.strongsDef) {
+      const p = document.createElement('p');
+      p.style.margin = '0 0 6px';
+      p.appendChild(renderSanitizedLexiconHtml(escapeHtml(entry.strongsDef), onRefClick));
+      sec.appendChild(p);
+    }
+    if (entry.kjvDef) {
+      const p = document.createElement('p');
+      p.className = 'muted small';
+      p.style.margin = '0';
+      p.innerHTML = `<strong>Traducido como:</strong> ${escapeHtml(entry.kjvDef)}`;
+      sec.appendChild(p);
+    }
+    body.appendChild(sec);
+  }
+
+  // 5. Etymology / Derivation
+  if (entry.derivation) {
+    const sec = document.createElement('div');
+    sec.className = 'lex-section';
+    const title = document.createElement('h4');
+    title.className = 'lex-section-title';
+    title.textContent = 'Raíz y Etimología';
+    const p = document.createElement('p');
+    p.style.margin = '0';
+    p.appendChild(renderSanitizedLexiconHtml(escapeHtml(entry.derivation), onRefClick));
+    sec.append(title, p);
+    body.appendChild(sec);
+  }
+
+  // 6. BLB Concordance / Verse Occurrences
+  const occSec = document.createElement('div');
+  occSec.className = 'lex-section';
+  const occHead = document.createElement('div');
+  occHead.className = 'occurrences-toolbar';
+  const occTitle = document.createElement('h4');
+  occTitle.className = 'lex-section-title';
+  occTitle.style.margin = '0';
+  occTitle.textContent = `Concordancia Bíblica (${entry.id})`;
+  const occBtn = document.createElement('button');
+  occBtn.type = 'button';
+  occBtn.className = 'btn-outline-sm';
+  occBtn.textContent = '🔎 Buscar versículos';
+  occHead.append(occTitle, occBtn);
+
+  const occList = document.createElement('div');
+  occList.className = 'occurrences-list';
+  const occStatus = document.createElement('div');
+  occStatus.className = 'muted small';
+  occStatus.textContent = 'Toca "Buscar versículos" para ver todas las ocurrencias de esta raíz.';
+
+  const loadOccurrences = async () => {
+    occBtn.disabled = true;
+    occBtn.textContent = 'Buscando...';
+    occStatus.textContent = 'Buscando en concordancia offline y en línea...';
+    occList.innerHTML = '';
+    try {
+      const res = await findStrongOccurrences(entry.id, entry);
+      if (res.refs.length === 0) {
+        occStatus.textContent =
+          'No se encontraron ocurrencias en caché. Descarga WLCa, TISCH o KJV en Biblioteca para concordancia offline completa.';
+      } else {
+        const modeTxt = res.mode === 'offline-full' ? 'concordancia offline completa' : 'caché y búsqueda en línea';
+        occStatus.textContent = `${res.refs.length} versículos encontrados (${modeTxt}):`;
+        const expectedNum = entry.id.slice(1);
+        const expectedLang = entry.id[0];
+        const wordHighlightRe = new RegExp(`([^\\s<]+)<S>\\s*(?:${expectedLang})?0*${expectedNum}\\s*<\\/S>`, 'gi');
+
+        for (const item of res.refs) {
+          const b = getBookById(item.book);
+          const card = document.createElement('div');
+          card.className = 'occurrence-card';
+
+          const refEl = document.createElement('div');
+          refEl.className = 'occurrence-ref';
+          refEl.textContent = `${b.nameEs} ${item.chapter}:${item.verse} (${item.translation})`;
+
+          const txtEl = document.createElement('div');
+          txtEl.className = 'occurrence-text';
+          const markedHtml = escapeHtml(
+            item.text
+              .replace(wordHighlightRe, '[[MARK]]$1[[/MARK]]')
+          );
+          const cleanMarked = stripStrongAndHtml(
+            markedHtml
+              .replace(/&lt;S&gt;.*?&lt;\/S&gt;/gi, '')
+              .replace(/&lt;sup&gt;.*?&lt;\/sup&gt;/gi, '')
+          ).replace(/\[\[MARK\]\](.*?)\[\[\/MARK\]\]/g, '<mark>$1</mark>');
+
+          if (hasHebrew(cleanMarked)) {
+            txtEl.classList.add('hebrew-text');
+            txtEl.dir = 'rtl';
+          }
+          txtEl.innerHTML = cleanMarked;
+
+          card.append(refEl, txtEl);
+          card.addEventListener('click', () => {
+            closeModal('modal-strongs');
+            closeModal('modal-interlinear');
+            closeModal('modal-verse');
+            goToLocation(item.book, item.chapter, item.verse);
+          });
+          occList.appendChild(card);
+        }
+      }
+    } catch (err) {
+      occStatus.textContent = `Error al buscar ocurrencias: ${err.message}`;
+    } finally {
+      occBtn.disabled = false;
+      occBtn.textContent = 'Actualizar';
+    }
+  };
+
+  occBtn.addEventListener('click', loadOccurrences);
+  occSec.append(occHead, occStatus, occList);
+  body.appendChild(occSec);
+
+  // Auto-load occurrences cleanly if user already has offline concordance or starter matches
+  loadOccurrences();
+}
+
+/* ---------- LEXICON VIEW (SEARCH & BROWSE) ---------- */
+async function runLexiconSearch() {
+  const input = el['lexicon-search-input'];
+  const statusEl = el['lexicon-search-status'];
+  const listEl = el['lexicon-results'];
+  if (!listEl) return;
+
+  const query = (input?.value || '').trim();
+  const filter = state.lexiconLangFilter || 'ALL';
+
+  listEl.innerHTML = '<div class="loading-box">Buscando en Diccionario Strong...</div>';
+
+  if (filter === 'FAV') {
+    const favIds = Array.from(state.favoriteStrongs);
+    if (favIds.length === 0) {
+      statusEl.textContent = '0 raíces guardadas.';
+      listEl.innerHTML = '<div class="empty-state">Toca la estrella ☆ en cualquier palabra Strong para guardarla aquí.</div>';
+      return;
+    }
+    const entries = await Promise.all(favIds.map((id) => getStrongDefinition(id, false)));
+    const valid = entries.filter(Boolean);
+    statusEl.textContent = `${valid.length} raíces guardadas en favoritos.`;
+    renderLexiconCards(valid, listEl);
+    return;
+  }
+
+  try {
+    const { results, source } = await searchStrongDictionary(query, filter);
+    statusEl.textContent = query
+      ? `${results.length} resultados para "${query}" (${source === 'offline' ? 'offline' : 'en línea + caché'}).`
+      : `Mostrando ${results.length} entradas léxicas (${source === 'offline' ? 'disponibles localmente' : 'caché'}).`;
+    renderLexiconCards(results, listEl);
+  } catch (err) {
+    statusEl.textContent = `Error al buscar: ${err.message}`;
+    listEl.innerHTML = '';
+  }
+}
+
+function renderLexiconCards(entries, container) {
+  container.innerHTML = '';
+  if (!entries.length) {
+    container.innerHTML = '<div class="empty-state">No se encontraron términos con ese criterio. Prueba buscar por código (ej. H7462, G25) o palabra en inglés/español.</div>';
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const e of entries) {
+    const card = document.createElement('div');
+    card.className = 'lex-card';
+
+    const main = document.createElement('div');
+    main.className = 'lex-card-main';
+
+    const top = document.createElement('div');
+    top.className = 'lex-card-top';
+
+    const badge = document.createElement('span');
+    badge.className = `strong-pill ${e.lang === 'G' ? 'is-greek' : ''}`;
+    badge.textContent = e.id;
+
+    const lemma = document.createElement('span');
+    lemma.className = `lex-card-lemma ${e.lang === 'H' ? 'is-hebrew' : 'is-greek'}`;
+    lemma.textContent = e.lemma || e.id;
+
+    const xlit = document.createElement('span');
+    xlit.className = 'il-translit';
+    xlit.textContent = e.xlit || '';
+
+    top.append(badge, lemma, xlit);
+
+    const def = document.createElement('div');
+    def.className = 'lex-card-def';
+    def.textContent = e.esGloss || e.shortDef || stripStrongAndHtml(e.strongsDef || '').slice(0, 120);
+
+    main.append(top, def);
+
+    const arrow = document.createElement('span');
+    arrow.className = 'muted';
+    arrow.textContent = '›';
+
+    card.append(main, arrow);
+    card.addEventListener('click', () => openStrongLexiconModal(e.id, { resetHistory: true }));
+    frag.appendChild(card);
+  }
+  container.appendChild(frag);
+}
+
+/* ---------- SEARCH VIEW ---------- */
 function renderSearchExplorer() {
   const explorer = el['search-books-explorer'];
   if (!explorer) return;
@@ -813,7 +1724,6 @@ function renderSearchExplorer() {
   circlesEl.appendChild(chapFrag);
 }
 
-/* ---------- SEARCH ---------- */
 function renderSearchVersionSelect() {
   const select = el['search-version-select'];
   const prev = select.value || state.prefs.versionA;
@@ -860,6 +1770,12 @@ async function handleSearchSubmit(event) {
   event.preventDefault();
   const query = el['search-input'].value.trim();
   if (!query) return;
+
+  // Allow direct Strong's lookup from Bible search too (e.g. "H7462" or "G25")
+  if (/^[HG]\d{1,5}$/i.test(query)) {
+    openStrongLexiconModal(query, { resetHistory: true });
+    return;
+  }
 
   const version = el['search-version-select'].value || state.prefs.versionA;
   const exactWord = el['search-exact-word'].checked;
@@ -936,6 +1852,21 @@ async function handleSearchSubmit(event) {
           );
           card.appendChild(trEl);
         }
+      } else if (hasGreek(r.text)) {
+        textEl.classList.add('greek-text');
+        textEl.lang = 'el';
+        textEl.innerHTML = buildHighlightedSnippet(cleanGreekDisplay(r.text), query);
+        card.append(refEl, textEl);
+        if (state.prefs.showTranslit) {
+          const trEl = document.createElement('p');
+          trEl.className = 'translit-text';
+          trEl.dir = 'ltr';
+          trEl.innerHTML = buildHighlightedSnippet(
+            transliterateGreek(r.text, state.prefs.translitStyle),
+            query
+          );
+          card.appendChild(trEl);
+        }
       } else {
         textEl.innerHTML = buildHighlightedSnippet(r.text, query);
         card.append(refEl, textEl);
@@ -994,6 +1925,11 @@ function renderVersionsManager() {
       const badge = document.createElement('span');
       badge.className = 'badge badge-ok';
       badge.textContent = `Offline (${offlineMeta.count.toLocaleString()} vers.)`;
+      title.appendChild(badge);
+    } else if (isStrongCapableVersion(v.short_name, [v])) {
+      const badge = document.createElement('span');
+      badge.className = 'badge badge-accent';
+      badge.textContent = 'Códigos Strong';
       title.appendChild(badge);
     } else if (v.freeOffline) {
       const badge = document.createElement('span');
@@ -1088,6 +2024,7 @@ function renderBookmarksList() {
 
   for (const bm of items) {
     const b = getBookById(bm.book);
+    const plain = stripStrongAndHtml(bm.text);
     const card = document.createElement('div');
     card.className = 'bookmark-card';
 
@@ -1115,22 +2052,35 @@ function renderBookmarksList() {
 
     const txt = document.createElement('div');
     txt.className = 'bookmark-text';
-    if (hasHebrew(bm.text)) {
+    if (hasHebrew(plain)) {
       const hebEl = document.createElement('div');
       hebEl.className = 'hebrew-text';
       hebEl.dir = 'rtl';
       hebEl.lang = 'he';
-      hebEl.textContent = cleanHebrewDisplay(bm.text);
+      hebEl.textContent = cleanHebrewDisplay(plain);
       txt.appendChild(hebEl);
       if (state.prefs.showTranslit) {
         const trEl = document.createElement('div');
         trEl.className = 'translit-text';
         trEl.dir = 'ltr';
-        trEl.textContent = transliterateHebrew(bm.text, state.prefs.translitStyle);
+        trEl.textContent = transliterateHebrew(plain, state.prefs.translitStyle);
+        txt.appendChild(trEl);
+      }
+    } else if (hasGreek(plain)) {
+      const grkEl = document.createElement('div');
+      grkEl.className = 'greek-text';
+      grkEl.lang = 'el';
+      grkEl.textContent = cleanGreekDisplay(plain);
+      txt.appendChild(grkEl);
+      if (state.prefs.showTranslit) {
+        const trEl = document.createElement('div');
+        trEl.className = 'translit-text';
+        trEl.dir = 'ltr';
+        trEl.textContent = transliterateGreek(plain, state.prefs.translitStyle);
         txt.appendChild(trEl);
       }
     } else {
-      txt.textContent = bm.text;
+      txt.textContent = plain;
     }
     txt.addEventListener('click', () => goToLocation(bm.book, bm.chapter, bm.verse));
 
@@ -1159,7 +2109,7 @@ function bindEvents() {
   });
   el['btn-settings'].addEventListener('click', () => openModal('modal-settings'));
 
-  // Compare layout
+  // Compare layout & toggles
   el['btn-layout-stacked'].addEventListener('click', () => {
     state.prefs.compareLayout = 'stacked';
     savePrefs();
@@ -1174,6 +2124,12 @@ function bindEvents() {
   });
   el['btn-toggle-translit'].addEventListener('click', () => {
     state.prefs.showTranslit = !state.prefs.showTranslit;
+    savePrefs();
+    applyAppearance();
+    renderChapterVerses();
+  });
+  el['btn-toggle-strongs'].addEventListener('click', () => {
+    state.prefs.showStrongsInline = !state.prefs.showStrongsInline;
     savePrefs();
     applyAppearance();
     renderChapterVerses();
@@ -1290,6 +2246,12 @@ function bindEvents() {
     savePrefs();
     applyAppearance();
   });
+  el['toggle-strongs-inline'].addEventListener('change', (e) => {
+    state.prefs.showStrongsInline = e.target.checked;
+    savePrefs();
+    applyAppearance();
+    renderChapterVerses();
+  });
   el['toggle-translit'].addEventListener('change', (e) => {
     state.prefs.showTranslit = e.target.checked;
     savePrefs();
@@ -1307,17 +2269,32 @@ function bindEvents() {
   });
 
   const formatForShare = (rawText) => {
-    if (hasHebrew(rawText)) {
-      const heb = cleanHebrewDisplay(rawText);
+    const plain = stripStrongAndHtml(rawText);
+    if (hasHebrew(plain)) {
+      const heb = cleanHebrewDisplay(plain);
       if (state.prefs.showTranslit) {
-        return `${heb} (${transliterateHebrew(rawText, state.prefs.translitStyle)})`;
+        return `${heb} (${transliterateHebrew(plain, state.prefs.translitStyle)})`;
       }
       return heb;
     }
-    return rawText;
+    if (hasGreek(plain)) {
+      const grk = cleanGreekDisplay(plain);
+      if (state.prefs.showTranslit) {
+        return `${grk} (${transliterateGreek(plain, state.prefs.translitStyle)})`;
+      }
+      return grk;
+    }
+    return plain;
   };
 
   // Verse Action Modal
+  el['btn-verse-interlinear'].addEventListener('click', () => {
+    const a = state.selectedVerseAction;
+    if (!a) return;
+    closeModal('modal-verse');
+    openInterlinearModal(a.book, a.chapter, a.verse);
+  });
+
   el['btn-verse-copy'].addEventListener('click', async () => {
     const a = state.selectedVerseAction;
     if (!a) return;
@@ -1378,6 +2355,90 @@ function bindEvents() {
     closeModal('modal-verse');
   });
 
+  // Interlinear Modal Controls
+  el['btn-interlinear-prev'].addEventListener('click', () => {
+    const ctx = state.interlinearContext;
+    if (ctx && ctx.verse > 1) {
+      openInterlinearModal(ctx.book, ctx.chapter, ctx.verse - 1);
+    }
+  });
+  el['btn-interlinear-next'].addEventListener('click', () => {
+    const ctx = state.interlinearContext;
+    if (ctx) {
+      openInterlinearModal(ctx.book, ctx.chapter, ctx.verse + 1);
+    }
+  });
+  el['interlinear-view-tabs'].querySelectorAll('[data-il-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.prefs.interlinearMode = btn.dataset.ilMode;
+      savePrefs();
+      applyAppearance();
+      renderInterlinearBody();
+    });
+  });
+
+  // Strong's Lexicon Modal Controls
+  el['btn-strongs-back'].addEventListener('click', () => {
+    const prevId = state.strongsHistory.pop();
+    if (prevId) {
+      openStrongLexiconModal(prevId, { isBack: true });
+    }
+  });
+  el['btn-strongs-fav'].addEventListener('click', () => {
+    const entry = state.currentStrongEntry;
+    if (!entry) return;
+    if (state.favoriteStrongs.has(entry.id)) {
+      state.favoriteStrongs.delete(entry.id);
+      showToast(`${entry.id} eliminado de favoritos`);
+    } else {
+      state.favoriteStrongs.add(entry.id);
+      showToast(`${entry.id} guardado en favoritos`);
+    }
+    saveIdSet(STRONG_FAVS_KEY, state.favoriteStrongs);
+    updateStrongFavButton(entry.id);
+    if (state.activeView === 'lexicon' && state.lexiconLangFilter === 'FAV') {
+      runLexiconSearch();
+    }
+  });
+  el['btn-strongs-copy'].addEventListener('click', async () => {
+    const entry = state.currentStrongEntry;
+    if (!entry) return;
+    const text = `${entry.id} (${entry.lemma || ''}, ${entry.xlit || ''}): ${entry.esGloss || entry.shortDef || entry.strongsDef || ''}`;
+    await navigator.clipboard.writeText(text);
+    showToast('Entrada Strong copiada');
+  });
+
+  // Lexicon View
+  el['lexicon-search-form'].addEventListener('submit', (e) => {
+    e.preventDefault();
+    runLexiconSearch();
+  });
+  el['lexicon-search-input'].addEventListener('input', () => {
+    el['btn-clear-lexicon-search'].classList.toggle('hidden', !el['lexicon-search-input'].value);
+  });
+  el['btn-clear-lexicon-search'].addEventListener('click', () => {
+    el['lexicon-search-input'].value = '';
+    el['btn-clear-lexicon-search'].classList.add('hidden');
+    runLexiconSearch();
+  });
+  el['lexicon-lang-tabs'].querySelectorAll('[data-lex-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      el['lexicon-lang-tabs'].querySelectorAll('[data-lex-lang]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.lexiconLangFilter = btn.dataset.lexLang;
+      runLexiconSearch();
+    });
+  });
+  el['btn-goto-strong-download'].addEventListener('click', () => {
+    switchView('library');
+    el['main-scroll'].scrollTop = 0;
+  });
+  el['lexicon-quick-chips'].querySelectorAll('[data-quick-strong]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openStrongLexiconModal(btn.dataset.quickStrong, { resetHistory: true });
+    });
+  });
+
   // Search View
   el['search-form'].addEventListener('submit', handleSearchSubmit);
   el['search-input'].addEventListener('input', () => {
@@ -1398,6 +2459,88 @@ function bindEvents() {
       state.searchTestament = btn.dataset.testament;
       renderSearchExplorer();
     });
+  });
+
+  // Library Strong's Packs
+  el['btn-dl-bdbt'].addEventListener('click', async () => {
+    if (!navigator.onLine) {
+      showToast('Necesitas internet para descargar el léxico BDB+Thayer.');
+      return;
+    }
+    if (state.strongsDownloading) return;
+    state.strongsDownloading = true;
+    el['btn-dl-bdbt'].disabled = true;
+    el['btn-dl-os'].disabled = true;
+    el['prog-wrap-bdbt'].classList.remove('hidden');
+    try {
+      const count = await downloadBdbtLexiconPack((pct, msg) => {
+        el['prog-fill-bdbt'].style.width = `${pct}%`;
+        el['btn-dl-bdbt'].textContent = `${pct}%`;
+        el['sub-pack-bdbt'].textContent = msg;
+      });
+      showToast(`Léxico BDB+Thayer descargado (${count.toLocaleString()} entradas offline).`);
+      await refreshStrongsOfflineStatus();
+    } catch (err) {
+      showToast(`Error al descargar BDBT: ${err.message}`);
+      el['sub-pack-bdbt'].textContent = 'Error en descarga. Intenta de nuevo.';
+    } finally {
+      state.strongsDownloading = false;
+      el['btn-dl-bdbt'].disabled = false;
+      el['btn-dl-os'].disabled = false;
+      el['prog-wrap-bdbt'].classList.add('hidden');
+      refreshStrongsOfflineStatus();
+    }
+  });
+
+  el['btn-dl-os'].addEventListener('click', async () => {
+    if (!navigator.onLine) {
+      showToast('Necesitas internet para descargar OpenScriptures Strong.');
+      return;
+    }
+    if (state.strongsDownloading) return;
+    state.strongsDownloading = true;
+    el['btn-dl-os'].disabled = true;
+    el['btn-dl-bdbt'].disabled = true;
+    el['prog-wrap-os'].classList.remove('hidden');
+    try {
+      const count = await downloadOpenScripturesPack((pct, msg) => {
+        el['prog-fill-os'].style.width = `${pct}%`;
+        el['btn-dl-os'].textContent = `${pct}%`;
+        el['sub-pack-os'].textContent = msg;
+      });
+      showToast(`Strong Hebreo+Griego descargado (${count.toLocaleString()} entradas offline).`);
+      await refreshStrongsOfflineStatus();
+    } catch (err) {
+      showToast(`Error al descargar Strong: ${err.message}`);
+      el['sub-pack-os'].textContent = 'Error en descarga. Intenta de nuevo.';
+    } finally {
+      state.strongsDownloading = false;
+      el['btn-dl-os'].disabled = false;
+      el['btn-dl-bdbt'].disabled = false;
+      el['prog-wrap-os'].classList.add('hidden');
+      refreshStrongsOfflineStatus();
+    }
+  });
+
+  el['input-import-strongs'].addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      showToast('Importando diccionario Strong JSON...');
+      const count = await importLocalStrongsFile(file);
+      await refreshStrongsOfflineStatus();
+      showToast(`Importadas ${count.toLocaleString()} entradas Strong.`);
+    } catch (err) {
+      showToast(`Error al importar JSON: ${err.message}`);
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  el['btn-clear-strongs'].addEventListener('click', async () => {
+    await clearStrongsLexicon();
+    await refreshStrongsOfflineStatus();
+    showToast('Caché de diccionario Strong eliminada (entradas iniciales preservadas).');
   });
 
   // Library filters & catalog

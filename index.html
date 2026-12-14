@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1324" id="meta-theme-color" />
-  <meta name="description" content="La Biblia en varias versiones para Android y iPhone." />
+  <meta name="description" content="La Biblia en varias versiones con Diccionario Strong e Interlineal BLB offline." />
 
   <!-- iOS / iPhone PWA Support -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -26,16 +26,16 @@
     <header class="top-bar">
       <div class="top-bar-left">
         <button id="btn-book-picker" class="pill-btn pill-primary" type="button" aria-label="Elegir libro y capítulo">
-          <span id="current-ref-label">Salmos 23</span>
+          <span id="current-ref-label">Filipenses 4</span>
           <span class="chevron">▾</span>
         </button>
         <button id="btn-version-a" class="pill-btn" type="button" aria-label="Elegir versión principal">
-          <span id="label-version-a">RV1909</span>
+          <span id="label-version-a">BTX3</span>
           <span class="chevron">▾</span>
         </button>
         <button id="btn-version-b" class="pill-btn pill-secondary hidden" type="button"
           aria-label="Elegir segunda versión para comparar">
-          <span id="label-version-b">KJV</span>
+          <span id="label-version-b">HEB</span>
           <span class="chevron">▾</span>
         </button>
       </div>
@@ -64,12 +64,14 @@
       <section id="view-read" class="view active" aria-label="Lector bíblico">
         <div class="chapter-header">
           <div>
-            <p id="chapter-testament-badge" class="chapter-subtitle">Antiguo Testamento</p>
-            <h1 id="chapter-title" class="chapter-title">Salmos 23</h1>
+            <p id="chapter-testament-badge" class="chapter-subtitle">Nuevo Testamento</p>
+            <h1 id="chapter-title" class="chapter-title">Filipenses 4</h1>
           </div>
           <div class="header-controls-right">
+            <button id="btn-toggle-strongs" class="chip active hidden" type="button"
+              title="Mostrar u ocultar códigos Strong en línea">Strong</button>
             <button id="btn-toggle-translit" class="chip active hidden" type="button"
-              title="Mostrar u ocultar transliteración del hebreo">Translit</button>
+              title="Mostrar u ocultar transliteración">Translit</button>
             <div id="compare-layout-controls" class="compare-controls hidden">
               <button id="btn-layout-stacked" class="chip active" type="button">Apilado</button>
               <button id="btn-layout-parallel" class="chip" type="button">Paralelo</button>
@@ -153,7 +155,57 @@
         </div>
       </section>
 
-      <!-- VIEW 3: LIBRARY / OFFLINE / BOOKMARKS / INSTALL -->
+      <!-- VIEW 3: LEXICON STRONG (BLB STYLE) -->
+      <section id="view-lexicon" class="view" aria-label="Diccionario de Strong">
+        <div class="lexicon-panel">
+          <div class="section-row">
+            <h2 class="section-heading">Diccionario Strong (BLB)</h2>
+            <span id="lexicon-status-badge" class="badge badge-accent">Offline inicial</span>
+          </div>
+          <p class="muted small">Consulta raíces hebreas (H) y griegas (G), definiciones BDB/Thayer y concordancia bíblica.</p>
+
+          <form id="lexicon-search-form" class="search-form">
+            <div class="search-input-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                stroke-width="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input id="lexicon-search-input" type="search"
+                placeholder="Código (H7462, G25), palabra o raíz (ej. pastor, agape, shalom...)" autocomplete="off" />
+              <button id="btn-clear-lexicon-search" type="button" class="clear-input hidden"
+                aria-label="Limpiar búsqueda léxica">✕</button>
+            </div>
+            <button type="submit" class="btn-primary">Buscar</button>
+          </form>
+
+          <div class="search-filters">
+            <div class="segmented" id="lexicon-lang-tabs" role="group" aria-label="Filtrar idioma del léxico">
+              <button type="button" class="seg-btn active" data-lex-lang="ALL">Todos</button>
+              <button type="button" class="seg-btn" data-lex-lang="H">Hebreo (H)</button>
+              <button type="button" class="seg-btn" data-lex-lang="G">Griego (G)</button>
+              <button type="button" class="seg-btn" data-lex-lang="FAV">Guardados</button>
+            </div>
+            <button id="btn-goto-strong-download" type="button" class="btn-outline-sm">Descargar offline</button>
+          </div>
+
+          <div class="lexicon-quick-chips" id="lexicon-quick-chips">
+            <button type="button" class="chip" data-quick-strong="H3068">H3068 · YHWH</button>
+            <button type="button" class="chip" data-quick-strong="H7462">H7462 · Ra'ah (Pastor)</button>
+            <button type="button" class="chip" data-quick-strong="H2617">H2617 · Hesed</button>
+            <button type="button" class="chip" data-quick-strong="H7965">H7965 · Shalom</button>
+            <button type="button" class="chip" data-quick-strong="G26">G26 · Agape</button>
+            <button type="button" class="chip" data-quick-strong="G5485">G5485 · Charis</button>
+            <button type="button" class="chip" data-quick-strong="G3056">G3056 · Logos</button>
+            <button type="button" class="chip" data-quick-strong="G4102">G4102 · Pistis</button>
+          </div>
+        </div>
+
+        <div id="lexicon-search-status" class="search-status"></div>
+        <div id="lexicon-results" class="lexicon-results"></div>
+      </section>
+
+      <!-- VIEW 4: LIBRARY / OFFLINE / BOOKMARKS / INSTALL -->
       <section id="view-library" class="view" aria-label="Versiones offline y guardados">
         <div class="library-section">
           <div id="install-card" class="card install-card">
@@ -173,17 +225,76 @@
           </div>
         </div>
 
+        <div class="library-section" id="strongs-offline-section">
+          <div class="section-row">
+            <h2 class="section-heading">Diccionario Strong e Interlineal Offline</h2>
+            <span id="strongs-offline-count-badge" class="badge badge-accent">Inicial</span>
+          </div>
+          <p class="muted small">Descarga los diccionarios completos de Hebreo y Griego para estudio interlineal BLB 100% sin internet.</p>
+
+          <div class="versions-list">
+            <div class="version-item">
+              <div class="version-item-info">
+                <div class="version-item-title">
+                  <span>Léxico BDB + Thayer Completo</span>
+                  <span id="badge-pack-bdbt" class="badge">BLB · ~10.5 MB</span>
+                </div>
+                <div id="sub-pack-bdbt" class="version-item-sub">Esquemas BDB (Hebreo) y Thayer (Griego), pronunciación, origen y TWOT/TDNT.</div>
+                <div id="prog-wrap-bdbt" class="progress-bar-wrap hidden">
+                  <div id="prog-fill-bdbt" class="progress-bar-fill"></div>
+                </div>
+              </div>
+              <div>
+                <button id="btn-dl-bdbt" type="button" class="btn-outline-sm">Descargar</button>
+              </div>
+            </div>
+
+            <div class="version-item">
+              <div class="version-item-info">
+                <div class="version-item-title">
+                  <span>Strong Conciso (OpenScriptures)</span>
+                  <span id="badge-pack-os" class="badge">H+G · ~2.8 MB</span>
+                </div>
+                <div id="sub-pack-os" class="version-item-sub">8,674 entradas Hebreo + 5,624 entradas Griego (definición Strong + usos KJV).</div>
+                <div id="prog-wrap-os" class="progress-bar-wrap hidden">
+                  <div id="prog-fill-os" class="progress-bar-fill"></div>
+                </div>
+              </div>
+              <div>
+                <button id="btn-dl-os" type="button" class="btn-outline-sm">Descargar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card import-card">
+            <div class="card-header-row">
+              <div>
+                <h4>Importar Diccionario Strong JSON</h4>
+                <p class="muted small">Carga tu propio diccionario Strong en español o personalizado (.json).</p>
+              </div>
+              <div class="strong-import-actions">
+                <label class="btn-outline-sm file-upload-btn">
+                  Elegir JSON
+                  <input id="input-import-strongs" type="file" accept=".json,application/json" hidden />
+                </label>
+                <button id="btn-clear-strongs" type="button" class="btn-outline-sm hidden">Limpiar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="library-section">
           <div class="section-row">
             <h2 class="section-heading">Versiones y Descarga Offline</h2>
             <button id="btn-load-catalog" class="btn-outline-sm" type="button">Ver +100 versiones</button>
           </div>
-          <p class="muted small">Descarga una versión completa para leer, comparar y buscar 100% sin internet.</p>
+          <p class="muted small">Descarga <code>WLCa</code>, <code>TISCH</code> o <code>KJV</code> para concordancia Strong instantánea offline.</p>
 
           <div class="version-filter-row">
             <button type="button" class="chip active" data-lang-filter="es">Español</button>
             <button type="button" class="chip" data-lang-filter="en">English</button>
             <button type="button" class="chip" data-lang-filter="he">Hebreo</button>
+            <button type="button" class="chip" data-lang-filter="el">Griego</button>
             <button type="button" class="chip" data-lang-filter="offline">Descargadas</button>
             <button type="button" class="chip" data-lang-filter="all">Todas</button>
           </div>
@@ -232,6 +343,14 @@
           <path d="m21 21-4.3-4.3" />
         </svg>
         <span>Buscar</span>
+      </button>
+      <button class="nav-tab" data-view="lexicon" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+          <path d="M9 7h6M9 11h4" />
+        </svg>
+        <span>Léxico</span>
       </button>
       <button class="nav-tab" data-view="library" type="button">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
@@ -289,11 +408,12 @@
       </div>
       <div class="modal-toolbar">
         <input id="version-filter-input" type="search" class="modal-search"
-          placeholder="Buscar versión (RV1960, NVI, HEB, WLC...)" />
+          placeholder="Buscar versión (RV1960, BTX3, WLCa, TISCH, KJV...)" />
         <div class="version-filter-row compact" id="modal-version-lang-tabs">
           <button type="button" class="chip active" data-picker-lang="all">Todas</button>
           <button type="button" class="chip" data-picker-lang="es">Español</button>
           <button type="button" class="chip" data-picker-lang="he">Hebreo</button>
+          <button type="button" class="chip" data-picker-lang="el">Griego</button>
           <button type="button" class="chip" data-picker-lang="en">English</button>
         </div>
       </div>
@@ -343,7 +463,14 @@
           </label>
         </div>
         <div class="setting-row">
-          <span>Transliteración hebrea</span>
+          <span>Códigos Strong en línea</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-strongs-inline" checked />
+            <span>Mostrar</span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <span>Transliteración (Heb/Griego)</span>
           <label class="switch">
             <input type="checkbox" id="toggle-translit" checked />
             <span>Mostrar</span>
@@ -370,11 +497,63 @@
         <button class="icon-btn close-modal" data-close="modal-verse" type="button" aria-label="Cerrar">✕</button>
       </div>
       <div id="verse-action-preview" class="verse-action-preview"></div>
+      <button id="btn-verse-interlinear" type="button" class="action-tile-featured">
+        <span>📖 Estudio Interlineal &amp; Strong (BLB)</span>
+        <span class="badge badge-accent">Hebreo / Griego</span>
+      </button>
       <div class="verse-actions-grid">
         <button id="btn-verse-copy" type="button" class="action-tile">📋 Copiar</button>
         <button id="btn-verse-copy-both" type="button" class="action-tile hidden">⚖️ Copiar ambas</button>
         <button id="btn-verse-share" type="button" class="action-tile">📤 Compartir</button>
         <button id="btn-verse-bookmark" type="button" class="action-tile">🔖 Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BLB INTERLINEAR STUDY -->
+  <div id="modal-interlinear" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-label="Estudio Interlineal BLB">
+    <div class="modal-sheet modal-sheet-tall">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <div class="interlinear-nav-title">
+          <button id="btn-interlinear-prev" class="icon-btn-sm" type="button" aria-label="Versículo anterior">‹</button>
+          <h3 id="interlinear-ref-title">Salmos 23:1</h3>
+          <button id="btn-interlinear-next" class="icon-btn-sm" type="button" aria-label="Versículo siguiente">›</button>
+        </div>
+        <div class="interlinear-header-actions">
+          <div class="segmented" id="interlinear-view-tabs">
+            <button type="button" class="seg-btn active" data-il-mode="cards">Tarjetas</button>
+            <button type="button" class="seg-btn" data-il-mode="table">Tabla BLB</button>
+          </div>
+          <button class="icon-btn close-modal" data-close="modal-interlinear" type="button" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+      <div id="interlinear-body" class="interlinear-body">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: STRONG'S LEXICON ENTRY (BLB STYLE) -->
+  <div id="modal-strongs" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-label="Diccionario de Strong">
+    <div class="modal-sheet modal-sheet-tall">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <div class="strongs-header-left">
+          <button id="btn-strongs-back" class="btn-outline-sm hidden" type="button">← Volver</button>
+          <span id="strongs-modal-id" class="strong-code-hero">H7462</span>
+          <span id="strongs-modal-lang" class="badge badge-accent">Hebreo</span>
+        </div>
+        <div class="strongs-header-right">
+          <button id="btn-strongs-fav" class="icon-btn-sm" type="button" title="Guardar en favoritos" aria-label="Guardar raíz Strong">☆</button>
+          <button id="btn-strongs-copy" class="icon-btn-sm" type="button" title="Copiar definición" aria-label="Copiar entrada Strong">📋</button>
+          <button class="icon-btn close-modal" data-close="modal-strongs" type="button" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+      <div id="strongs-modal-body" class="strongs-modal-body">
+        <!-- Populated dynamically -->
       </div>
     </div>
   </div>

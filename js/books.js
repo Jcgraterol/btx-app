@@ -77,13 +77,18 @@ export const DEFAULT_VERSIONS = [
   { short_name: 'BTX3', full_name: 'Biblia Textual 3ª Edición', language: 'es', label: 'Español', freeOffline: false },
   { short_name: 'DHH', full_name: 'Dios Habla Hoy', language: 'es', label: 'Español', freeOffline: false },
   { short_name: 'PDT', full_name: 'Palabra de Dios para Todos', language: 'es', label: 'Español', freeOffline: false },
-  { short_name: 'KJV', full_name: 'King James Version (Public Domain)', language: 'en', label: 'English', freeOffline: true },
+  { short_name: 'KJV', full_name: 'King James Version 1769 (con Códigos Strong)', language: 'en', label: 'English', freeOffline: true, hasStrongs: true },
+  { short_name: 'ASV', full_name: 'American Standard Version 1901 (con Códigos Strong)', language: 'en', label: 'English', freeOffline: true, hasStrongs: true },
   { short_name: 'WEB', full_name: 'World English Bible (Public Domain)', language: 'en', label: 'English', freeOffline: true },
   { short_name: 'ESV', full_name: 'English Standard Version', language: 'en', label: 'English', freeOffline: false },
   { short_name: 'NIV', full_name: 'New International Version', language: 'en', label: 'English', freeOffline: false },
   { short_name: 'HEB', full_name: 'Hebreo Bíblico + Transliteración (AT WLC + NT Delitzsch)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true },
+  { short_name: 'WLCa', full_name: 'Hebreo AT con Códigos Strong (Westminster Leningrad Codex)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true, hasStrongs: true },
   { short_name: 'WLC', full_name: 'Hebreo Antiguo Testamento (Westminster Leningrad Codex)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true },
-  { short_name: 'DHNT', full_name: 'Hebreo Nuevo Testamento (Delitzsch 1877/1998)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true }
+  { short_name: 'DHNT', full_name: 'Hebreo Nuevo Testamento (Delitzsch 1877/1998)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true },
+  { short_name: 'TISCH', full_name: 'Griego NT Tischendorf 8ª Ed. (con Códigos Strong)', language: 'el', label: 'Griego', freeOffline: true, hasStrongs: true },
+  { short_name: 'TR', full_name: 'Griego NT Textus Receptus (Elzevir 1624)', language: 'el', label: 'Griego', freeOffline: true },
+  { short_name: 'SBLGNT', full_name: 'Griego NT SBL Edition (2010)', language: 'el', label: 'Griego', freeOffline: true }
 ];
 
 export function getBookById(id) {

@@ -1,8 +1,15 @@
 import { hasHebrew, transliterateHebrew } from './hebrew.js';
+import { STARTER_STRONGS } from './starter-strongs.js';
+import {
+  extractStrongIdsFromText,
+  hasStrongTags,
+  normalizeStrongId,
+  stripStrongAndHtml
+} from './strongs.js';
 
-// IndexedDB persistence for cached chapters, full offline translations, bookmarks, and preferences
+// IndexedDB persistence for cached chapters, full offline translations, bookmarks, Strong's lexicon & concordance
 const DB_NAME = 'btx-biblia-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise = null;
 
@@ -26,6 +33,19 @@ export function openDB() {
       }
       if (!db.objectStoreNames.contains('bookmarks')) {
         db.createObjectStore('bookmarks', { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains('strongs_lexicon')) {
+        const sl = db.createObjectStore('strongs_lexicon', { keyPath: 'id' });
+        sl.createIndex('lang', 'lang', { unique: false });
+        sl.createIndex('num', 'num', { unique: false });
+      }
+      if (!db.objectStoreNames.contains('strongs_meta')) {
+        db.createObjectStore('strongs_meta', { keyPath: 'packId' });
+      }
+      if (!db.objectStoreNames.contains('strongs_concordance')) {
+        const sc = db.createObjectStore('strongs_concordance', { keyPath: 'key' });
+        sc.createIndex('strongId', 'strongId', { unique: false });
+        sc.createIndex('translation', 'translation', { unique: false });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -83,8 +103,11 @@ export async function saveFullTranslation(meta, allVerses, onProgress) {
   const db = await openDB();
   const shortName = meta.short_name;
 
-  // Delete previous bulk entries for this translation if re-downloading
+  // Delete previous bulk entries and Strong's concordance entries for this translation
   await deleteFullTranslation(shortName);
+
+  const sampleHasStrongs = allVerses.slice(0, 30).some((item) => hasStrongTags(item.text));
+  const concordanceMap = sampleHasStrongs ? new Map() : null;
 
   const CHUNK_SIZE = 1500;
   const total = allVerses.length;
@@ -97,20 +120,60 @@ export async function saveFullTranslation(meta, allVerses, onProgress) {
         const b = Number(item.book);
         const c = Number(item.chapter);
         const v = Number(item.verse);
+        const rawText = item.text || '';
         store.put({
           key: `${shortName}:${b}:${c}:${v}`,
           translation: shortName,
           book: b,
           chapter: c,
           verse: v,
-          text: item.text || ''
+          text: rawText
         });
+
+        if (concordanceMap && rawText.includes('<S>')) {
+          const strongIds = extractStrongIdsFromText(rawText, b);
+          for (const sid of strongIds) {
+            let refs = concordanceMap.get(sid);
+            if (!refs) {
+              refs = [];
+              concordanceMap.set(sid, refs);
+            }
+            refs.push([b, c, v]);
+          }
+        }
       }
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
     if (onProgress) {
-      onProgress(Math.min(100, Math.round(((i + slice.length) / total) * 100)));
+      const weight = concordanceMap ? 75 : 100;
+      onProgress(Math.min(weight, Math.round(((i + slice.length) / total) * weight)));
+    }
+  }
+
+  // Index Strong's inverted concordance if this translation carries <S> tags
+  if (concordanceMap && concordanceMap.size > 0) {
+    const entries = Array.from(concordanceMap.entries());
+    const CONC_CHUNK = 1200;
+    for (let i = 0; i < entries.length; i += CONC_CHUNK) {
+      const slice = entries.slice(i, i + CONC_CHUNK);
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('strongs_concordance', 'readwrite');
+        const store = tx.objectStore('strongs_concordance');
+        for (const [sid, refs] of slice) {
+          store.put({
+            key: `${shortName}:${sid}`,
+            translation: shortName,
+            strongId: sid,
+            refs
+          });
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      if (onProgress) {
+        onProgress(75 + Math.min(25, Math.round(((i + slice.length) / entries.length) * 25)));
+      }
     }
   }
 
@@ -120,6 +183,7 @@ export async function saveFullTranslation(meta, allVerses, onProgress) {
       short_name: shortName,
       full_name: meta.full_name || shortName,
       language: meta.language || 'es',
+      hasStrongs: Boolean(sampleHasStrongs),
       count: total,
       downloadedAt: Date.now()
     })
@@ -129,17 +193,29 @@ export async function saveFullTranslation(meta, allVerses, onProgress) {
 export async function deleteFullTranslation(shortName) {
   const db = await openDB();
   await new Promise((resolve, reject) => {
-    const tx = db.transaction(['verses_bulk', 'translations'], 'readwrite');
+    const tx = db.transaction(['verses_bulk', 'translations', 'strongs_concordance'], 'readwrite');
     tx.objectStore('translations').delete(shortName);
-    const idx = tx.objectStore('verses_bulk').index('translation');
-    const cursorReq = idx.openKeyCursor(IDBKeyRange.only(shortName));
-    cursorReq.onsuccess = (e) => {
+
+    const vbIdx = tx.objectStore('verses_bulk').index('translation');
+    const vbReq = vbIdx.openKeyCursor(IDBKeyRange.only(shortName));
+    vbReq.onsuccess = (e) => {
       const cursor = e.target.result;
       if (cursor) {
         tx.objectStore('verses_bulk').delete(cursor.primaryKey);
         cursor.continue();
       }
     };
+
+    const scIdx = tx.objectStore('strongs_concordance').index('translation');
+    const scReq = scIdx.openKeyCursor(IDBKeyRange.only(shortName));
+    scReq.onsuccess = (e) => {
+      const cursor = e.target.result;
+      if (cursor) {
+        tx.objectStore('strongs_concordance').delete(cursor.primaryKey);
+        cursor.continue();
+      }
+    };
+
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
@@ -155,7 +231,7 @@ export async function searchOfflineVerses(translation, normalizedQuery, testamen
   const db = await openDB();
   const results = [];
   const terms = normalizedQuery.trim().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return results;
+  if (terms.length === 0) return { results, mode: 'empty' };
 
   const matchesBookTestament = (bookId) => {
     if (testamentFilter === 'AT') return bookId <= 39;
@@ -249,6 +325,320 @@ export async function searchOfflineVerses(translation, normalizedQuery, testamen
   return { results, mode: 'offline-cache' };
 }
 
+/* ---------- STRONG'S LEXICON & CONCORDANCE STORES ---------- */
+
+function mergeWithStarter(id, dbEntry) {
+  const starter = STARTER_STRONGS[id];
+  if (!dbEntry && !starter) return null;
+  if (!dbEntry) return { ...starter, source: 'starter' };
+  if (!starter) return dbEntry;
+  return {
+    ...starter,
+    ...dbEntry,
+    esGloss: dbEntry.esGloss || starter.esGloss || '',
+    shortDef: dbEntry.shortDef || starter.shortDef || '',
+    strongsDef: dbEntry.strongsDef || starter.strongsDef || '',
+    kjvDef: dbEntry.kjvDef || starter.kjvDef || ''
+  };
+}
+
+export async function getStrongEntry(rawId) {
+  const id = normalizeStrongId(rawId);
+  if (!id) return null;
+  const db = await openDB();
+  const tx = db.transaction('strongs_lexicon', 'readonly');
+  const row = await reqPromise(tx.objectStore('strongs_lexicon').get(id));
+  return mergeWithStarter(id, row);
+}
+
+export async function getStrongEntriesBatch(ids) {
+  const normalized = Array.from(new Set(ids.map((x) => normalizeStrongId(x)).filter(Boolean)));
+  const map = new Map();
+  if (!normalized.length) return map;
+
+  const db = await openDB();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('strongs_lexicon', 'readonly');
+    const store = tx.objectStore('strongs_lexicon');
+    for (const id of normalized) {
+      const req = store.get(id);
+      req.onsuccess = () => {
+        const merged = mergeWithStarter(id, req.result);
+        if (merged) map.set(id, merged);
+      };
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  return map;
+}
+
+export async function saveStrongEntry(entry) {
+  if (!entry || !entry.id) return;
+  const db = await openDB();
+  const tx = db.transaction('strongs_lexicon', 'readwrite');
+  const store = tx.objectStore('strongs_lexicon');
+  const existing = await reqPromise(store.get(entry.id));
+  const starter = STARTER_STRONGS[entry.id];
+  const merged = {
+    ...(starter || {}),
+    ...(existing || {}),
+    ...entry,
+    esGloss: entry.esGloss || existing?.esGloss || starter?.esGloss || '',
+    updatedAt: Date.now()
+  };
+  await reqPromise(store.put(merged));
+}
+
+export async function saveStrongBatch(entries, packMeta, onProgress) {
+  const db = await openDB();
+  const CHUNK_SIZE = 1000;
+  const total = entries.length;
+
+  for (let i = 0; i < total; i += CHUNK_SIZE) {
+    const slice = entries.slice(i, i + CHUNK_SIZE);
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('strongs_lexicon', 'readwrite');
+      const store = tx.objectStore('strongs_lexicon');
+      for (const entry of slice) {
+        if (!entry || !entry.id) continue;
+        const starter = STARTER_STRONGS[entry.id];
+        store.put({
+          ...(starter || {}),
+          ...entry,
+          esGloss: entry.esGloss || starter?.esGloss || '',
+          updatedAt: Date.now()
+        });
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    if (onProgress) {
+      onProgress(Math.min(100, Math.round(((i + slice.length) / total) * 100)));
+    }
+  }
+
+  if (packMeta && packMeta.packId) {
+    const txMeta = db.transaction('strongs_meta', 'readwrite');
+    await reqPromise(
+      txMeta.objectStore('strongs_meta').put({
+        packId: packMeta.packId,
+        name: packMeta.name,
+        count: total,
+        downloadedAt: Date.now()
+      })
+    );
+  }
+}
+
+export async function listStrongsPacks() {
+  const db = await openDB();
+  const tx = db.transaction(['strongs_meta', 'strongs_lexicon'], 'readonly');
+  const [packs, totalDbCount] = await Promise.all([
+    reqPromise(tx.objectStore('strongs_meta').getAll()),
+    reqPromise(tx.objectStore('strongs_lexicon').count())
+  ]);
+  const starterCount = Object.keys(STARTER_STRONGS).length;
+  return {
+    packs: packs || [],
+    totalEntries: Math.max(totalDbCount, starterCount),
+    dbEntries: totalDbCount,
+    starterEntries: starterCount
+  };
+}
+
+export async function clearStrongsLexicon() {
+  const db = await openDB();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(['strongs_lexicon', 'strongs_meta'], 'readwrite');
+    tx.objectStore('strongs_lexicon').clear();
+    tx.objectStore('strongs_meta').clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function searchOfflineStrongs(rawQuery, langFilter = 'ALL', limit = 60) {
+  const q = String(rawQuery || '').trim();
+  const qLower = q
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0591-\u05c7]/g, '');
+
+  const normStrongQuery = normalizeStrongId(q, langFilter === 'G' ? 'G' : 'H');
+  const isNumericOnly = /^\d+$/.test(q);
+  const candidates = new Map();
+
+  // Include starter entries first
+  for (const [id, entry] of Object.entries(STARTER_STRONGS)) {
+    if (langFilter !== 'ALL' && entry.lang !== langFilter) continue;
+    candidates.set(id, entry);
+  }
+
+  // Scan IndexedDB lexicon store
+  const db = await openDB();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('strongs_lexicon', 'readonly');
+    const store = tx.objectStore('strongs_lexicon');
+    const source = langFilter === 'ALL' ? store : store.index('lang');
+    const req = langFilter === 'ALL' ? source.openCursor() : source.openCursor(IDBKeyRange.only(langFilter));
+
+    req.onsuccess = (e) => {
+      const cursor = e.target.result;
+      if (!cursor) {
+        resolve();
+        return;
+      }
+      const row = cursor.value;
+      candidates.set(row.id, mergeWithStarter(row.id, row));
+      cursor.continue();
+    };
+    req.onerror = () => reject(req.error);
+  });
+
+  if (!qLower) {
+    return Array.from(candidates.values())
+      .sort((a, b) => (a.lang === b.lang ? a.num - b.num : a.lang.localeCompare(b.lang)))
+      .slice(0, limit);
+  }
+
+  const scored = [];
+  for (const entry of candidates.values()) {
+    let score = 0;
+    if (normStrongQuery && entry.id === normStrongQuery) score = 1000;
+    else if (isNumericOnly && String(entry.num) === q) score = 950;
+    else if (isNumericOnly && String(entry.num).startsWith(q)) score = 700;
+    else if (entry.id.toLowerCase().startsWith(qLower)) score = 800;
+    else {
+      const fields = [
+        { val: entry.esGloss, w: 600 },
+        { val: entry.shortDef, w: 550 },
+        { val: entry.xlit, w: 500 },
+        { val: entry.lemma, w: 500 },
+        { val: entry.kjvDef, w: 350 },
+        { val: entry.strongsDef, w: 250 },
+        { val: entry.outlineHtml ? stripStrongAndHtml(entry.outlineHtml) : '', w: 150 }
+      ];
+      for (const f of fields) {
+        if (!f.val) continue;
+        const normVal = String(f.val)
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[\u0591-\u05c7]/g, '');
+        if (normVal === qLower) {
+          score = Math.max(score, f.w + 200);
+        } else if (normVal.includes(qLower)) {
+          score = Math.max(score, f.w);
+        }
+      }
+    }
+    if (score > 0) {
+      scored.push({ entry, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.entry.num - b.entry.num);
+  return scored.slice(0, limit).map((x) => x.entry);
+}
+
+export async function findOfflineStrongOccurrences(strongId, limit = 120) {
+  const id = normalizeStrongId(strongId);
+  if (!id) return { refs: [], translationsSearched: [] };
+
+  const db = await openDB();
+  const tx = db.transaction(['strongs_concordance', 'verses_bulk', 'chapters'], 'readonly');
+  const concIdx = tx.objectStore('strongs_concordance').index('strongId');
+  const concMatches = await reqPromise(concIdx.getAll(IDBKeyRange.only(id)));
+
+  const results = [];
+  const seenKeys = new Set();
+  const translationsSearched = new Set();
+
+  // Prefer original language translations first (WLCa / TISCH), then KJV / ASV
+  const priorityOrder = { WLCa: 1, TISCH: 1, KJV: 2, ASV: 3 };
+  concMatches.sort((a, b) => (priorityOrder[a.translation] || 9) - (priorityOrder[b.translation] || 9));
+
+  const vbStore = tx.objectStore('verses_bulk');
+  const verseRequests = [];
+
+  for (const match of concMatches) {
+    translationsSearched.add(match.translation);
+    for (const [b, c, v] of match.refs || []) {
+      const bcvKey = `${b}:${c}:${v}`;
+      if (seenKeys.has(bcvKey)) continue;
+      seenKeys.add(bcvKey);
+      if (verseRequests.length >= limit) break;
+      verseRequests.push({
+        translation: match.translation,
+        book: b,
+        chapter: c,
+        verse: v,
+        key: `${match.translation}:${b}:${c}:${v}`
+      });
+    }
+    if (verseRequests.length >= limit) break;
+  }
+
+  await Promise.all(
+    verseRequests.map(
+      (item) =>
+        new Promise((resolve) => {
+          const req = vbStore.get(item.key);
+          req.onsuccess = () => {
+            if (req.result) {
+              results.push({
+                translation: item.translation,
+                book: item.book,
+                chapter: item.chapter,
+                verse: item.verse,
+                text: req.result.text
+              });
+            }
+            resolve();
+          };
+          req.onerror = () => resolve();
+        })
+    )
+  );
+
+  // Also scan individual cached chapters if we have room
+  if (results.length < limit) {
+    const chStore = tx.objectStore('chapters');
+    const allChapters = await reqPromise(chStore.getAll());
+    const expectedNum = id.slice(1);
+    const expectedLang = id[0];
+    const tagRe = new RegExp(`<S>\\s*(?:${expectedLang})?0*${expectedNum}\\s*<\\/S>`, 'i');
+
+    for (const ch of allChapters) {
+      if (expectedLang === 'H' && ch.book > 39) continue;
+      if (expectedLang === 'G' && ch.book < 40) continue;
+      for (const v of ch.verses || []) {
+        if (!tagRe.test(v.text || '')) continue;
+        const bcvKey = `${ch.book}:${ch.chapter}:${v.verse}`;
+        if (seenKeys.has(bcvKey)) continue;
+        seenKeys.add(bcvKey);
+        translationsSearched.add(ch.translation);
+        results.push({
+          translation: ch.translation,
+          book: ch.book,
+          chapter: ch.chapter,
+          verse: v.verse,
+          text: v.text
+        });
+        if (results.length >= limit) break;
+      }
+      if (results.length >= limit) break;
+    }
+  }
+
+  results.sort((a, b) => a.book - b.book || a.chapter - b.chapter || a.verse - b.verse);
+  return { refs: results, translationsSearched: Array.from(translationsSearched) };
+}
+
+/* ---------- BOOKMARKS ---------- */
+
 export async function getBookmarks() {
   const db = await openDB();
   const tx = db.transaction('bookmarks', 'readonly');
@@ -269,12 +659,5 @@ export async function removeBookmark(key) {
 }
 
 export function stripHtml(html) {
-  if (!html) return '';
-  return String(html)
-    .replace(/<S>.*?<\/S>/gi, '')
-    .replace(/<sup>.*?<\/sup>/gi, '')
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return stripStrongAndHtml(html);
 }

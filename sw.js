@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biblia-pwa-v5';
+const CACHE_NAME = 'biblia-pwa-v6';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,7 +9,10 @@ const APP_SHELL = [
   './assets/icon-maskable-512.png',
   './js/books.js',
   './js/hebrew.js',
+  './js/greek.js',
   './js/starter-data.js',
+  './js/starter-strongs.js',
+  './js/strongs.js',
   './js/db.js',
   './js/api.js',
   './js/app.js'
@@ -41,7 +44,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // External Bible API requests: network-only (IndexedDB handles Bible data offline)
+  // External Bible API requests: network-only (IndexedDB handles Bible & Strong's data offline)
   if (url.origin !== self.location.origin) {
     return;
   }
