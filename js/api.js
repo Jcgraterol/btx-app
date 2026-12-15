@@ -628,7 +628,7 @@ export async function findStrongOccurrences(rawId, entry = null) {
 
     for (const term of candidateTerms.slice(0, 2)) {
       try {
-        const url = `${BOLLS_BASE}/v2/find/KJV?search=${encodeURIComponent(term)}&match_whole=false&page=1`;
+        const url = `${BOLLS_BASE}/v2/find/BTX3?search=${encodeURIComponent(term)}&match_whole=false&page=1`;
         const res = await fetch(url);
         if (!res.ok) continue;
         const data = await res.json();
@@ -642,7 +642,7 @@ export async function findStrongOccurrences(rawId, entry = null) {
           if (!seen.has(bcv)) {
             seen.add(bcv);
             offline.refs.push({
-              translation: 'KJV',
+              translation: 'BTX3',
               book: bNum,
               chapter: Number(r.chapter),
               verse: Number(r.verse),
