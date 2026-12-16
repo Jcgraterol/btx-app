@@ -63,6 +63,10 @@ html[data-font="sans"] {
   --verse-font: var(--ui-font);
 }
 
+html[data-font="roboto"] {
+  --verse-font: 'Roboto', system-ui, -apple-system, sans-serif;
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
