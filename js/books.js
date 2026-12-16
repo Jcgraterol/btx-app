@@ -77,6 +77,8 @@ export const DEFAULT_VERSIONS = [
   { short_name: 'LBLA', full_name: 'La Biblia de las Américas', language: 'es', label: 'Español', freeOffline: false },
   { short_name: 'DHH', full_name: 'Dios Habla Hoy', language: 'es', label: 'Español', freeOffline: false },
   { short_name: 'PDT', full_name: 'Palabra de Dios para Todos', language: 'es', label: 'Español', freeOffline: false },
+  { short_name: 'OSO', full_name: 'Biblia del Oso (Casiodoro de Reina 1569)', language: 'es', label: 'Español', freeOffline: true },
+  { short_name: 'VULG', full_name: 'Vulgata Latina (Biblia Sacra Vulgata Clementina)', language: 'la', label: 'Latín', freeOffline: true },
   { short_name: 'HEB', full_name: 'Hebreo Bíblico + Transliteración (AT WLC + NT Delitzsch)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true },
   { short_name: 'WLCa', full_name: 'Hebreo AT con Códigos Strong (Westminster Leningrad Codex)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true, hasStrongs: true },
   { short_name: 'WLC', full_name: 'Hebreo Antiguo Testamento (Westminster Leningrad Codex)', language: 'he', label: 'Hebreo', dir: 'rtl', freeOffline: true },

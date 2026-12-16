@@ -112,10 +112,15 @@ async function fetchFromFallbackApi(translation, book, chapter) {
     }
   }
 
-  // Fallback 3: GetBible API v2 for Hebrew WLC (codex)
-  if (slugLower === 'wlc' && Number(book) <= 39) {
+  // Fallback 3: GetBible API v2 for Hebrew WLC (codex), Biblia del Oso (sse), and Vulgata Latina (vulgate)
+  const getBibleMap = {
+    oso: 'sse',
+    vulg: 'vulgate',
+    ...(slugLower === 'wlc' && Number(book) <= 39 ? { wlc: 'codex' } : {})
+  };
+  if (getBibleMap[slugLower]) {
     try {
-      const url = `https://api.getbible.net/v2/codex/${Number(book)}/${Number(chapter)}.json`;
+      const url = `https://api.getbible.net/v2/${getBibleMap[slugLower]}/${Number(book)}/${Number(chapter)}.json`;
       const res = await fetch(url);
       if (res.ok) {
         const json = await res.json();
