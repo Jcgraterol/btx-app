@@ -2232,6 +2232,7 @@ function bindEvents() {
   });
 
   // Top bar
+  document.getElementById('btn-top-home')?.addEventListener('click', () => switchView('home'));
   el['btn-book-picker'].addEventListener('click', openBookPicker);
   el['btn-version-a'].addEventListener('click', () => openVersionPicker('A'));
   el['btn-version-b'].addEventListener('click', () => openVersionPicker('B'));
