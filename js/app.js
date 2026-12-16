@@ -54,7 +54,8 @@ const defaultPrefs = {
   showTranslit: true,
   showStrongsInline: true,
   translitStyle: 'es',
-  interlinearMode: 'cards'
+  interlinearMode: 'cards',
+  concordanceVersion: 'BTX3'
 };
 
 const state = {
@@ -1467,7 +1468,7 @@ function renderStrongModalBody(entry, requestedId) {
     body.appendChild(sec);
   }
 
-  // 6. BLB Concordance / Verse Occurrences
+  // 6. BLB Concordance / Verse Occurrences (with selectable Bible version)
   const occSec = document.createElement('div');
   occSec.className = 'lex-section';
   const occHead = document.createElement('div');
@@ -1476,30 +1477,59 @@ function renderStrongModalBody(entry, requestedId) {
   occTitle.className = 'lex-section-title';
   occTitle.style.margin = '0';
   occTitle.textContent = `Concordancia Bíblica (${entry.id})`;
+
+  const occControls = document.createElement('div');
+  occControls.className = 'occurrences-controls';
+
+  const verSelect = document.createElement('select');
+  verSelect.className = 'compact-select';
+  verSelect.setAttribute('aria-label', 'Versión para concordancia bíblica');
+
+  const isHebEntry = entry.lang === 'H';
+  const validVersions = state.versions.filter((v) => {
+    const u = v.short_name.toUpperCase();
+    if (isHebEntry && ['DHNT', 'TISCH', 'TR', 'SBLGNT', 'NA28', 'NTGT'].includes(u)) return false;
+    if (!isHebEntry && ['WLC', 'WLCA', 'WLCC', 'HAC'].includes(u)) return false;
+    return true;
+  });
+
+  for (const v of validVersions) {
+    const opt = document.createElement('option');
+    opt.value = v.short_name;
+    const isOff = getOfflineMeta(v.short_name) ? ' (Offline)' : '';
+    opt.textContent = `${v.short_name}${isOff}`;
+    verSelect.appendChild(opt);
+  }
+  const preferredVer = state.prefs.concordanceVersion || 'BTX3';
+  verSelect.value = validVersions.some((v) => v.short_name === preferredVer) ? preferredVer : 'BTX3';
+
   const occBtn = document.createElement('button');
   occBtn.type = 'button';
   occBtn.className = 'btn-outline-sm';
-  occBtn.textContent = '🔎 Buscar versículos';
-  occHead.append(occTitle, occBtn);
+  occBtn.textContent = '🔎 Buscar';
+  occControls.append(verSelect, occBtn);
+  occHead.append(occTitle, occControls);
 
   const occList = document.createElement('div');
   occList.className = 'occurrences-list';
   const occStatus = document.createElement('div');
   occStatus.className = 'muted small';
-  occStatus.textContent = 'Toca "Buscar versículos" para ver todas las ocurrencias de esta raíz.';
+  occStatus.textContent = 'Elige una versión y toca "Buscar" para ver todas las ocurrencias de esta raíz.';
 
   const loadOccurrences = async () => {
+    const selectedVer = verSelect.value || 'BTX3';
+    const selectedMeta = state.versions.find((v) => v.short_name === selectedVer) || null;
     occBtn.disabled = true;
     occBtn.textContent = 'Buscando...';
-    occStatus.textContent = 'Buscando en concordancia offline y en línea...';
+    occStatus.textContent = `Buscando ocurrencias en ${selectedVer}...`;
     occList.innerHTML = '';
     try {
-      const res = await findStrongOccurrences(entry.id, entry);
+      const res = await findStrongOccurrences(entry.id, entry, selectedVer, selectedMeta);
       if (res.refs.length === 0) {
         occStatus.textContent =
-          'No se encontraron ocurrencias en caché. Descarga BTX3, WLCa o TISCH en Biblioteca para concordancia offline completa.';
+          `No se encontraron ocurrencias para ${selectedVer} en caché. Descarga ${selectedVer}, WLCa o TISCH en Biblioteca para concordancia offline completa.`;
       } else {
-        const modeTxt = res.mode === 'offline-full' ? 'concordancia offline completa' : 'caché y búsqueda en línea (BTX3)';
+        const modeTxt = res.mode === 'offline-full' ? 'concordancia offline completa' : `caché y búsqueda en ${selectedVer}`;
         occStatus.textContent = `${res.refs.length} versículos encontrados (${modeTxt}):`;
         const expectedNum = entry.id.slice(1);
         const expectedLang = entry.id[0];
@@ -1509,43 +1539,57 @@ function renderStrongModalBody(entry, requestedId) {
           const b = getBookById(item.book);
           const card = document.createElement('div');
           card.className = 'occurrence-card';
+          const targetLabel = item.targetTranslation || selectedVer;
 
           const refEl = document.createElement('div');
           refEl.className = 'occurrence-ref';
-          refEl.textContent = `${b.nameEs} ${item.chapter}:${item.verse} (${item.btxText ? 'BTX3 + ' + item.translation : item.translation})`;
+          refEl.textContent =
+            item.targetText && targetLabel !== item.translation
+              ? `${b.nameEs} ${item.chapter}:${item.verse} (${targetLabel} + ${item.translation})`
+              : `${b.nameEs} ${item.chapter}:${item.verse} (${item.targetText ? targetLabel : item.translation})`;
 
-          if (item.btxText) {
-            const btxEl = document.createElement('div');
-            btxEl.className = 'occurrence-text';
-            btxEl.style.marginBottom = '4px';
-            btxEl.textContent = item.btxText;
-            card.append(refEl, btxEl);
+          if (item.targetText) {
+            const targetEl = document.createElement('div');
+            targetEl.className = 'occurrence-text';
+            targetEl.style.marginBottom = '4px';
+            if (hasHebrew(item.targetText)) {
+              targetEl.classList.add('hebrew-text');
+              targetEl.dir = 'rtl';
+              targetEl.textContent = cleanHebrewDisplay(item.targetText);
+            } else if (hasGreek(item.targetText)) {
+              targetEl.classList.add('greek-text');
+              targetEl.textContent = cleanGreekDisplay(item.targetText);
+            } else {
+              targetEl.textContent = item.targetText;
+            }
+            card.append(refEl, targetEl);
           } else {
             card.appendChild(refEl);
           }
 
-          const txtEl = document.createElement('div');
-          txtEl.className = 'occurrence-text muted small';
-          const markedHtml = escapeHtml(
-            item.text
-              .replace(wordHighlightRe, '[[MARK]]$1[[/MARK]]')
-          );
-          const cleanMarked = stripStrongAndHtml(
-            markedHtml
-              .replace(/&lt;S&gt;.*?&lt;\/S&gt;/gi, '')
-              .replace(/&lt;sup&gt;.*?&lt;\/sup&gt;/gi, '')
-          ).replace(/\[\[MARK\]\](.*?)\[\[\/MARK\]\]/g, '<mark>$1</mark>');
+          if (!item.targetText || targetLabel !== item.translation) {
+            const txtEl = document.createElement('div');
+            txtEl.className = 'occurrence-text muted small';
+            const markedHtml = escapeHtml(
+              item.text.replace(wordHighlightRe, '[[MARK]]$1[[/MARK]]')
+            );
+            const cleanMarked = stripStrongAndHtml(
+              markedHtml
+                .replace(/&lt;S&gt;.*?&lt;\/S&gt;/gi, '')
+                .replace(/&lt;sup&gt;.*?&lt;\/sup&gt;/gi, '')
+            ).replace(/\[\[MARK\]\](.*?)\[\[\/MARK\]\]/g, '<mark>$1</mark>');
 
-          if (hasHebrew(cleanMarked)) {
-            txtEl.classList.add('hebrew-text');
-            txtEl.dir = 'rtl';
+            if (hasHebrew(cleanMarked)) {
+              txtEl.classList.add('hebrew-text');
+              txtEl.dir = 'rtl';
+            }
+            txtEl.innerHTML = cleanMarked;
+            card.appendChild(txtEl);
           }
-          txtEl.innerHTML = cleanMarked;
 
-          card.appendChild(txtEl);
           card.addEventListener('click', () => {
-            if (state.prefs.versionA !== 'BTX3') {
-              state.prefs.versionA = 'BTX3';
+            if (state.prefs.versionA !== selectedVer) {
+              state.prefs.versionA = selectedVer;
               savePrefs();
             }
             closeModal('modal-strongs');
@@ -1564,11 +1608,16 @@ function renderStrongModalBody(entry, requestedId) {
     }
   };
 
+  verSelect.addEventListener('change', () => {
+    state.prefs.concordanceVersion = verSelect.value;
+    savePrefs();
+    loadOccurrences();
+  });
   occBtn.addEventListener('click', loadOccurrences);
   occSec.append(occHead, occStatus, occList);
   body.appendChild(occSec);
 
-  // Auto-load occurrences cleanly if user already has offline concordance or starter matches
+  // Auto-load occurrences cleanly
   loadOccurrences();
 }
 

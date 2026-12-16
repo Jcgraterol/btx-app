@@ -548,9 +548,13 @@ export async function searchOfflineStrongs(rawQuery, langFilter = 'ALL', limit =
   return scored.slice(0, limit).map((x) => x.entry);
 }
 
-export async function findOfflineStrongOccurrences(strongId, limit = 120) {
+export async function findOfflineStrongOccurrences(strongId, limit = 120, targetVersion = 'BTX3') {
   const id = normalizeStrongId(strongId);
   if (!id) return { refs: [], translationsSearched: [] };
+
+  const expectedLang = id[0];
+  const resolvedTarget =
+    targetVersion === 'HEB' ? (expectedLang === 'H' ? 'WLC' : 'DHNT') : targetVersion || 'BTX3';
 
   const db = await openDB();
   const tx = db.transaction(['strongs_concordance', 'verses_bulk', 'chapters'], 'readonly');
@@ -594,26 +598,28 @@ export async function findOfflineStrongOccurrences(strongId, limit = 120) {
           const req = vbStore.get(item.key);
           req.onsuccess = () => {
             if (req.result) {
-              const btxReq = vbStore.get(`BTX3:${item.book}:${item.chapter}:${item.verse}`);
-              btxReq.onsuccess = () => {
+              const targetReq = vbStore.get(`${resolvedTarget}:${item.book}:${item.chapter}:${item.verse}`);
+              targetReq.onsuccess = () => {
                 results.push({
                   translation: item.translation,
                   book: item.book,
                   chapter: item.chapter,
                   verse: item.verse,
                   text: req.result.text,
-                  btxText: btxReq.result ? stripHtml(btxReq.result.text) : ''
+                  targetTranslation: resolvedTarget,
+                  targetText: targetReq.result ? stripHtml(targetReq.result.text) : ''
                 });
                 resolve();
               };
-              btxReq.onerror = () => {
+              targetReq.onerror = () => {
                 results.push({
                   translation: item.translation,
                   book: item.book,
                   chapter: item.chapter,
                   verse: item.verse,
                   text: req.result.text,
-                  btxText: ''
+                  targetTranslation: resolvedTarget,
+                  targetText: ''
                 });
                 resolve();
               };
@@ -631,7 +637,6 @@ export async function findOfflineStrongOccurrences(strongId, limit = 120) {
     const chStore = tx.objectStore('chapters');
     const allChapters = await reqPromise(chStore.getAll());
     const expectedNum = id.slice(1);
-    const expectedLang = id[0];
     const tagRe = new RegExp(`<S>\\s*(?:${expectedLang})?0*${expectedNum}\\s*<\\/S>`, 'i');
 
     for (const ch of allChapters) {
@@ -644,17 +649,18 @@ export async function findOfflineStrongOccurrences(strongId, limit = 120) {
         if (seenKeys.has(bcvKey)) continue;
         seenKeys.add(bcvKey);
         translationsSearched.add(ch.translation);
-        const btxChap = allChapters.find(
-          (x) => x.translation === 'BTX3' && x.book === ch.book && x.chapter === ch.chapter
+        const targetChap = allChapters.find(
+          (x) => x.translation === resolvedTarget && x.book === ch.book && x.chapter === ch.chapter
         );
-        const btxVerse = btxChap?.verses?.find((bv) => Number(bv.verse) === Number(v.verse));
+        const targetVerse = targetChap?.verses?.find((tv) => Number(tv.verse) === Number(v.verse));
         results.push({
           translation: ch.translation,
           book: ch.book,
           chapter: ch.chapter,
           verse: v.verse,
           text: v.text,
-          btxText: btxVerse ? stripHtml(btxVerse.text) : ''
+          targetTranslation: resolvedTarget,
+          targetText: targetVerse ? stripHtml(targetVerse.text) : ''
         });
         if (results.length >= limit) break;
       }

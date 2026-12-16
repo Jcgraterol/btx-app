@@ -607,16 +607,19 @@ export async function searchStrongDictionary(query, langFilter = 'ALL') {
   };
 }
 
-export async function findStrongOccurrences(rawId, entry = null) {
+export async function findStrongOccurrences(rawId, entry = null, targetVersion = 'BTX3', versionMeta = null) {
   const id = normalizeStrongId(rawId);
   if (!id) return { refs: [], mode: 'empty', translationsSearched: [] };
 
-  const offline = await findOfflineStrongOccurrences(id, 120);
+  const expectedNum = id.slice(1);
+  const expectedLang = id[0];
+  const resolvedTarget =
+    targetVersion === 'HEB' ? (expectedLang === 'H' ? 'WLC' : 'DHNT') : targetVersion || 'BTX3';
+
+  const offline = await findOfflineStrongOccurrences(id, 120, resolvedTarget);
 
   // Supplement with STARTER_CHAPTERS (WLCa / TISCH) if not already present
   const seen = new Set(offline.refs.map((r) => `${r.book}:${r.chapter}:${r.verse}`));
-  const expectedNum = id.slice(1);
-  const expectedLang = id[0];
   const tagRe = new RegExp(`<S>\\s*(?:${expectedLang})?0*${expectedNum}\\s*<\\/S>`, 'i');
 
   for (const [key, verses] of Object.entries(STARTER_CHAPTERS)) {
@@ -630,74 +633,97 @@ export async function findStrongOccurrences(rawId, entry = null) {
       const bcv = `${bNum}:${cNum}:${v.verse}`;
       if (!seen.has(bcv)) {
         seen.add(bcv);
+        const starterTarget = STARTER_CHAPTERS[`${resolvedTarget}:${bNum}:${cNum}`];
+        const starterMatch = starterTarget?.find((sv) => Number(sv.verse) === Number(v.verse));
         offline.refs.push({
           translation: ver,
           book: bNum,
           chapter: cNum,
           verse: v.verse,
           text: v.text,
-          btxText: ''
+          targetTranslation: resolvedTarget,
+          targetText: starterMatch ? stripHtml(starterMatch.text) : ''
         });
       }
     }
   }
 
-  // Enrich offline results with BTX3 text for first chapters when online
+  // Enrich offline/starter results with targetVersion text (e.g. BTX3, RV1960, NVI, etc.)
   if (offline.refs.length > 0) {
-    if (navigator.onLine) {
-      const chapKeysToFetch = [];
-      const seenChaps = new Set();
-      for (const item of offline.refs) {
-        if (item.btxText) continue;
-        const ck = `${item.book}:${item.chapter}`;
-        if (!seenChaps.has(ck)) {
-          seenChaps.add(ck);
-          chapKeysToFetch.push([item.book, item.chapter]);
-        }
-        if (chapKeysToFetch.length >= 10) break;
+    const chapKeysToFetch = [];
+    const seenChaps = new Set();
+    for (const item of offline.refs) {
+      if (item.targetText) continue;
+      if (resolvedTarget === item.translation) {
+        item.targetText = stripHtml(item.text);
+        continue;
       }
-      if (chapKeysToFetch.length > 0) {
-        const btxChapMap = new Map();
-        await Promise.allSettled(
-          chapKeysToFetch.map(async ([b, c]) => {
-            const res = await getChapter('BTX3', b, c);
-            btxChapMap.set(`${b}:${c}`, res.verses);
-          })
-        );
-        for (const item of offline.refs) {
-          if (!item.btxText) {
-            const vs = btxChapMap.get(`${item.book}:${item.chapter}`);
-            const found = vs?.find((x) => Number(x.verse) === Number(item.verse));
-            if (found) item.btxText = stripHtml(found.text);
-          }
+      const ck = `${item.book}:${item.chapter}`;
+      if (!seenChaps.has(ck)) {
+        seenChaps.add(ck);
+        chapKeysToFetch.push([item.book, item.chapter]);
+      }
+      if (chapKeysToFetch.length >= 10) break;
+    }
+
+    if (chapKeysToFetch.length > 0) {
+      const targetChapMap = new Map();
+      await Promise.allSettled(
+        chapKeysToFetch.map(async ([b, c]) => {
+          const res = await getChapter(resolvedTarget, b, c);
+          targetChapMap.set(`${b}:${c}`, res.verses);
+        })
+      );
+      for (const item of offline.refs) {
+        if (!item.targetText) {
+          const vs = targetChapMap.get(`${item.book}:${item.chapter}`);
+          const found = vs?.find((x) => Number(x.verse) === Number(item.verse));
+          if (found) item.targetText = stripHtml(found.text);
         }
       }
     }
+
     if (offline.translationsSearched.length > 0) {
       offline.refs.sort((a, b) => a.book - b.book || a.chapter - b.chapter || a.verse - b.verse);
       return { refs: offline.refs, mode: 'offline-full', translationsSearched: offline.translationsSearched };
     }
   }
 
-  // Online fallback: search BTX3 with Spanish keywords & verify Strong tag in WLCa / TISCH
-  if (navigator.onLine && entry) {
+  // Online/offline fallback when WLCa/TISCH concordance isn't downloaded yet:
+  // Search in targetVersion (or BTX3 if target is Hebrew/Greek untagged) and verify <S> tag in WLCa/TISCH
+  if (entry) {
     const origVersion = expectedLang === 'H' ? 'WLCa' : 'TISCH';
-    const rawSpanishText = entry.esGloss || entry.shortDef || '';
-    const spanishWords = rawSpanishText
-      .replace(/[()[\].,;:¿?¡!]/g, ' ')
-      .split(/[/\s]+/)
-      .map((w) => w.trim())
-      .filter((w) => w.length >= 4 && !['para', 'como', 'todo', 'esta', 'estar', 'sobre', 'entre', 'hacia', 'desde', 'sentido'].includes(w.toLowerCase()));
+    const isEnglishTarget =
+      versionMeta?.language === 'en' || ['KJV', 'WEB', 'ESV', 'NIV', 'ASV', 'NASB', 'NLT'].includes(resolvedTarget);
+    const isOrigTarget = ['WLC', 'WLCa', 'DHNT', 'TISCH', 'TR', 'SBLGNT', 'NA28', 'LXX'].includes(resolvedTarget);
+    const searchVersion = isOrigTarget ? 'BTX3' : resolvedTarget;
+
+    const candidateTerms = [];
+    if (isEnglishTarget) {
+      const rawEn = (entry.shortDef || '').replace(/\[.*?\]/g, '').replace(/[^a-zA-Z\s]/g, ' ').trim();
+      for (const w of rawEn.split(/\s+/)) {
+        if (w.length >= 4 && !candidateTerms.includes(w)) candidateTerms.push(w);
+        if (candidateTerms.length >= 2) break;
+      }
+    } else {
+      const rawEs = (entry.esGloss || entry.shortDef || '').replace(/[()[\].,;:¿?¡!]/g, ' ');
+      const stop = new Set(['para', 'como', 'todo', 'esta', 'estar', 'sobre', 'entre', 'hacia', 'desde', 'sentido']);
+      for (const w of rawEs.split(/[/\s]+/)) {
+        const clean = w.trim();
+        if (clean.length >= 4 && !stop.has(clean.toLowerCase()) && !candidateTerms.includes(clean)) {
+          candidateTerms.push(clean);
+        }
+        if (candidateTerms.length >= 2) break;
+      }
+    }
 
     const candidateHits = [];
-    for (const term of spanishWords.slice(0, 2)) {
+    const testament = expectedLang === 'H' ? 'AT' : 'NT';
+
+    for (const term of candidateTerms) {
       try {
-        const url = `${BOLLS_BASE}/v2/find/BTX3?search=${encodeURIComponent(term)}&match_whole=false&page=1`;
-        const res = await fetch(url);
-        if (!res.ok) continue;
-        const data = await res.json();
-        const rows = Array.isArray(data.results) ? data.results : [];
-        for (const r of rows) {
+        const res = await searchBible(searchVersion, term, testament, { matchWhole: false });
+        for (const r of res.results || []) {
           const bNum = Number(r.book);
           if (expectedLang === 'H' && bNum > 39) continue;
           if (expectedLang === 'G' && bNum < 40) continue;
@@ -705,7 +731,7 @@ export async function findStrongOccurrences(rawId, entry = null) {
             book: bNum,
             chapter: Number(r.chapter),
             verse: Number(r.verse),
-            btxText: stripHtml(String(r.text || '').replace(/<\/?mark>/gi, ''))
+            targetText: stripHtml(r.text || '')
           });
         }
       } catch {
@@ -726,10 +752,23 @@ export async function findStrongOccurrences(rawId, entry = null) {
     }
 
     const origChapMap = new Map();
+    const targetChapMap = new Map();
     await Promise.allSettled(
       uniqueChaps.map(async ([b, c]) => {
-        const res = await getChapter(origVersion, b, c);
-        origChapMap.set(`${b}:${c}`, res.verses);
+        try {
+          const res = await getChapter(origVersion, b, c);
+          origChapMap.set(`${b}:${c}`, res.verses);
+        } catch {
+          // ignore
+        }
+        if (isOrigTarget && resolvedTarget !== origVersion) {
+          try {
+            const tRes = await getChapter(resolvedTarget, b, c);
+            targetChapMap.set(`${b}:${c}`, tRes.verses);
+          } catch {
+            // ignore
+          }
+        }
       })
     );
 
@@ -741,13 +780,21 @@ export async function findStrongOccurrences(rawId, entry = null) {
       const bcv = `${hit.book}:${hit.chapter}:${hit.verse}`;
       if (!seen.has(bcv)) {
         seen.add(bcv);
+        let finalTargetText = hit.targetText;
+        if (resolvedTarget === origVersion) {
+          finalTargetText = stripHtml(origV.text);
+        } else if (isOrigTarget) {
+          const tv = targetChapMap.get(`${hit.book}:${hit.chapter}`)?.find((x) => Number(x.verse) === hit.verse);
+          finalTargetText = tv ? stripHtml(tv.text) : '';
+        }
         offline.refs.push({
           translation: origVersion,
           book: hit.book,
           chapter: hit.chapter,
           verse: hit.verse,
           text: origV.text,
-          btxText: hit.btxText
+          targetTranslation: resolvedTarget,
+          targetText: finalTargetText
         });
       }
     }
