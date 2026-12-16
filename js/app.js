@@ -60,7 +60,7 @@ const defaultPrefs = {
 
 const state = {
   prefs: loadPrefs(),
-  activeView: 'read',
+  activeView: 'home',
   versions: [...DEFAULT_VERSIONS],
   offlineMap: new Map(),
   bookmarks: new Map(),
@@ -748,6 +748,64 @@ function navigateChapter(delta) {
   goToLocation(book, chapter);
 }
 
+const DAILY_VERSES = [
+  { book: 50, chapter: 4, verse: 13, ref: 'Filipenses 4:13', text: 'Todo lo puedo en Cristo que me fortalece.' },
+  { book: 19, chapter: 23, verse: 1, ref: 'Salmos 23:1', text: 'Jehová es mi pastor; nada me faltará.' },
+  { book: 20, chapter: 3, verse: 5, ref: 'Proverbios 3:5', text: 'Confía en Jehová con todo tu corazón, y no te apoyes en tu propia prudencia.' },
+  { book: 43, chapter: 3, verse: 16, ref: 'Juan 3:16', text: 'Porque de tal manera amó Dios al mundo, que ha dado a su Hijo unigénito, para que todo aquel que en él cree, no se pierda, mas tenga vida eterna.' },
+  { book: 23, chapter: 41, verse: 10, ref: 'Isaías 41:10', text: 'No temas, porque yo estoy contigo; no desmayes, porque yo soy tu Dios que te esfuerzo.' },
+  { book: 45, chapter: 8, verse: 28, ref: 'Romanos 8:28', text: 'Y sabemos que a los que aman a Dios, todas las cosas les ayudan a bien.' },
+  { book: 6, chapter: 1, verse: 9, ref: 'Josué 1:9', text: 'Mira que te mando que te esfuerces y seas valiente; no temas ni desmayes, porque Jehová tu Dios estará contigo dondequiera que vayas.' },
+  { book: 19, chapter: 119, verse: 105, ref: 'Salmos 119:105', text: 'Lámpara es a mis pies tu palabra, y lumbrera a mi camino.' },
+  { book: 40, chapter: 11, verse: 28, ref: 'Mateo 11:28', text: 'Venid a mí todos los que estáis trabajados y cargados, y yo os haré descansar.' },
+  { book: 47, chapter: 5, verse: 7, ref: '2 Corintios 5:7', text: 'Porque por fe andamos, no por vista.' },
+  { book: 50, chapter: 4, verse: 6, ref: 'Filipenses 4:6', text: 'Por nada estéis afanosos, sino sean conocidas vuestras peticiones delante de Dios en toda oración y ruego, con acción de gracias.' },
+  { book: 19, chapter: 46, verse: 1, ref: 'Salmos 46:1', text: 'Dios es nuestro amparo y fortaleza, nuestro pronto auxilio en las tribulaciones.' }
+];
+
+function getDailyVerse() {
+  const now = new Date();
+  const dayIndex = now.getFullYear() * 366 + now.getMonth() * 31 + now.getDate();
+  return DAILY_VERSES[dayIndex % DAILY_VERSES.length];
+}
+
+async function renderHomeView() {
+  const dateEl = document.getElementById('home-date-label');
+  if (dateEl) {
+    const formatted = new Intl.DateTimeFormat('es-ES', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long'
+    }).format(new Date());
+    dateEl.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  }
+
+  const bookObj = getBookById(state.prefs.book);
+  const continueEl = document.getElementById('home-continue-label');
+  if (continueEl && bookObj) {
+    continueEl.textContent = `${bookObj.name} ${state.prefs.chapter} · ${state.prefs.versionA}`;
+  }
+
+  const dv = getDailyVerse();
+  const textEl = document.getElementById('daily-verse-text');
+  const refEl = document.getElementById('daily-verse-ref');
+  const verEl = document.getElementById('daily-verse-version');
+  if (refEl) refEl.textContent = dv.ref;
+  if (textEl) textEl.textContent = dv.text;
+  if (verEl) verEl.textContent = state.prefs.versionA;
+
+  try {
+    const data = await getChapter(state.prefs.versionA, dv.book, dv.chapter);
+    const found = data?.verses?.find((v) => Number(v.verse) === dv.verse);
+    if (found && textEl) {
+      const clean = stripStrongAndHtml(found.text);
+      if (clean) textEl.textContent = clean;
+    }
+  } catch {
+    // Keep built-in fallback text when offline or unavailable
+  }
+}
+
 function switchView(viewName) {
   state.activeView = viewName;
   document.querySelectorAll('.view').forEach((v) => {
@@ -756,6 +814,9 @@ function switchView(viewName) {
   document.querySelectorAll('.nav-tab').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === viewName);
   });
+  if (viewName === 'home') {
+    renderHomeView();
+  }
   if (viewName === 'search') {
     if (!state.searchSelectedBookId) {
       state.searchSelectedBookId = state.prefs.book;
@@ -2160,6 +2221,16 @@ function bindEvents() {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
 
+  // Home / Portada quick actions
+  document.getElementById('btn-home-bible')?.addEventListener('click', () => switchView('read'));
+  document.getElementById('btn-home-lexicon')?.addEventListener('click', () => switchView('lexicon'));
+  document.getElementById('btn-home-search')?.addEventListener('click', () => switchView('search'));
+  document.getElementById('btn-home-library')?.addEventListener('click', () => switchView('library'));
+  document.getElementById('btn-home-read-daily')?.addEventListener('click', () => {
+    const dv = getDailyVerse();
+    goToLocation(dv.book, dv.chapter, dv.verse);
+  });
+
   // Top bar
   el['btn-book-picker'].addEventListener('click', openBookPicker);
   el['btn-version-a'].addEventListener('click', () => openVersionPicker('A'));
@@ -2739,6 +2810,7 @@ async function init() {
   updateNetworkBanner();
   bindEvents();
   await refreshOfflineAndBookmarks();
+  renderHomeView();
   await loadCurrentChapter();
   registerServiceWorker();
   syncCatalogInBackground(false).catch(() => { });
