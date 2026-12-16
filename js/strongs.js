@@ -1,5 +1,6 @@
 import { cleanHebrewDisplay, hasHebrew, transliterateHebrew } from './hebrew.js';
 import { cleanGreekDisplay, hasGreek, transliterateGreek } from './greek.js';
+import { applyOfflineSpanishNormalization } from './strongs-es.js';
 
 const STRONG_TAG_ANY_RE = /<S>\s*([HG]?\d+)\s*<\/S>/i;
 const SUP_RE = /<sup>(.*?)<\/sup>/gi;
@@ -46,7 +47,7 @@ export function hasStrongTags(text) {
 
 export function isStrongCapableVersion(shortName, versionsList = []) {
   const upper = String(shortName || '').toUpperCase();
-  if (['KJV', 'ASV', 'WLCA', 'TISCH'].includes(upper)) return true;
+  if (['WLCA', 'TISCH', 'KJV', 'ASV'].includes(upper)) return true;
   const meta = versionsList.find((v) => v.short_name === shortName);
   return Boolean(meta && meta.hasStrongs);
 }
@@ -63,12 +64,6 @@ export function stripStrongAndHtml(html) {
     .trim();
 }
 
-/**
- * Parses a verse with <S>...</S> tags into renderable tokens.
- * Supports adjacent tags (e.g. "ever<S>753</S> <S>3117</S>"),
- * Hebrew maqaf-joined words ("עַל־<S>5921</S>מֵי<S>4325</S>"),
- * and standalone leading/untranslated Strong tags ("<S>1161</S>").
- */
 export function parseTaggedVerse(rawText, bookOrHint = '') {
   const footnotes = [];
   const withoutSup = String(rawText || '').replace(SUP_RE, (_, note) => {
@@ -106,12 +101,10 @@ export function parseTaggedVerse(rawText, bookOrHint = '') {
       continue;
     }
 
-    // Separate trailing punctuation (keeping Hebrew Sof Pasuq/Maqaf/Greek middle dot neat)
     const pMatch = part.match(/^(.*?)([.,;:!?·׃׀]+)$/);
     let wordBody = pMatch && pMatch[1] ? pMatch[1] : part;
     const trailingPunct = pMatch && pMatch[1] ? pMatch[2] : '';
 
-    // Clean cantillation marks for Hebrew display while keeping niqqud
     if (hasHebrew(wordBody)) {
       wordBody = cleanHebrewDisplay(wordBody);
     }
@@ -130,38 +123,20 @@ export function parseTaggedVerse(rawText, bookOrHint = '') {
 }
 
 /**
- * Builds BLB-style interlinear rows for a verse.
- * Prefers original Hebrew (WLCa) or Greek (TISCH) with KJV glosses + lexicon lookup.
+ * Builds BLB-style interlinear rows for a verse using original Hebrew (WLCa)
+ * or Greek (TISCH) aligned with the Spanish Strong's lexicon (and BTX3 context).
  */
-export function buildInterlinearRows(bookId, originalText, kjvText, lexiconMap, translitStyle = 'es') {
+export function buildInterlinearRows(bookId, originalText, btx3Text, lexiconMap, translitStyle = 'es') {
   const bNum = Number(bookId);
   const isOT = bNum <= 39;
-
-  // Build KJV gloss index: strongId -> array of English renderings in this verse
-  const kjvGlossMap = new Map();
-  if (kjvText && hasStrongTags(kjvText)) {
-    const { tokens: kjvTokens } = parseTaggedVerse(kjvText, bNum);
-    for (let i = 0; i < kjvTokens.length; i++) {
-      const t = kjvTokens[i];
-      if ((t.type === 'word' || t.type === 'implied') && t.strongs.length > 0) {
-        const wordText = t.type === 'word' ? t.word : '';
-        if (!wordText) continue;
-        for (const sid of t.strongs) {
-          if (!kjvGlossMap.has(sid)) kjvGlossMap.set(sid, []);
-          const arr = kjvGlossMap.get(sid);
-          if (!arr.includes(wordText)) arr.push(wordText);
-        }
-      }
-    }
-  }
-
   const rows = [];
+
+  void btx3Text;
 
   if (originalText && hasStrongTags(originalText)) {
     const { tokens } = parseTaggedVerse(originalText, bNum);
     for (const t of tokens) {
       if (t.type !== 'word' || !t.word) continue;
-      // Skip standalone paseq separator marks
       if (/^[׃׀\s]+$/.test(t.word)) continue;
 
       const isHeb = hasHebrew(t.word);
@@ -174,10 +149,6 @@ export function buildInterlinearRows(bookId, originalText, kjvText, lexiconMap, 
 
       const primaryStrong = t.strongs[0] || '';
       const entry = primaryStrong ? lexiconMap.get(primaryStrong) : null;
-      const kjvGloss = t.strongs
-        .map((sid) => (kjvGlossMap.get(sid) || []).join('/'))
-        .filter(Boolean)
-        .join(' · ');
 
       rows.push({
         original: t.word,
@@ -185,8 +156,7 @@ export function buildInterlinearRows(bookId, originalText, kjvText, lexiconMap, 
         translit,
         strongs: t.strongs,
         lang: isOT ? 'H' : 'G',
-        kjvGloss: kjvGloss || entry?.shortDef || '',
-        esGloss: entry?.esGloss || '',
+        esGloss: entry?.esGloss || entry?.shortDef || '',
         shortDef: entry?.shortDef || '',
         lemma: entry?.lemma || ''
       });
@@ -194,29 +164,7 @@ export function buildInterlinearRows(bookId, originalText, kjvText, lexiconMap, 
     return rows;
   }
 
-  // Fallback: build rows from KJV tagged text enriched with lexicon lemma + transliteration
-  if (kjvText && hasStrongTags(kjvText)) {
-    const { tokens } = parseTaggedVerse(kjvText, bNum);
-    for (const t of tokens) {
-      if ((t.type !== 'word' && t.type !== 'implied') || t.strongs.length === 0) continue;
-      const primaryStrong = t.strongs[0];
-      const entry = lexiconMap.get(primaryStrong);
-      rows.push({
-        original: entry?.lemma || (isOT ? 'עברית' : 'Ελληνικά'),
-        punct: '',
-        translit: entry?.xlit || '',
-        strongs: t.strongs,
-        lang: isOT ? 'H' : 'G',
-        kjvGloss: t.type === 'word' ? t.word : '[implícito]',
-        esGloss: entry?.esGloss || '',
-        shortDef: entry?.shortDef || '',
-        lemma: entry?.lemma || ''
-      });
-    }
-    return rows;
-  }
-
-  // Last fallback: untagged original Hebrew or Greek words (e.g. WLC/DHNT)
+  // Fallback: untagged original Hebrew or Greek words (WLC/DHNT)
   if (originalText) {
     const clean = isOT ? cleanHebrewDisplay(originalText) : cleanGreekDisplay(originalText);
     const words = clean.split(/\s+/).filter(Boolean);
@@ -232,7 +180,6 @@ export function buildInterlinearRows(bookId, originalText, kjvText, lexiconMap, 
         translit,
         strongs: [],
         lang: isOT ? 'H' : 'G',
-        kjvGloss: '',
         esGloss: '',
         shortDef: '',
         lemma: ''
@@ -244,7 +191,7 @@ export function buildInterlinearRows(bookId, originalText, kjvText, lexiconMap, 
 }
 
 /**
- * Normalizes a Bolls BDBT dictionary item into our unified schema.
+ * Normalizes a Bolls BDBT dictionary item into our unified Spanish-ready schema.
  */
 export function normalizeBdbtEntry(raw) {
   if (!raw || !raw.topic) return null;
@@ -254,12 +201,11 @@ export function normalizeBdbtEntry(raw) {
   const num = Number(id.slice(1));
   const defHtml = String(raw.definition || '');
 
-  // Extract Part of Speech, Origin, TWOT/TDNT, Strong's section from BDBT HTML if present
   const posMatch = defHtml.match(/Part\(s\)\s*of\s*speech:\s*([^<\n]+)/i);
   const originMatch = defHtml.match(/Origin:\s*([\s\S]*?)(?:<p|TWOT|TDNT|Part\(s\)|Strong's|$)/i);
   const twotMatch = defHtml.match(/(TWOT|TDNT)\s*entry:\s*([\s\S]*?)(?:<p|Part\(s\)|Strong|$)/i);
 
-  return {
+  return applyOfflineSpanishNormalization({
     id,
     lang,
     num,
@@ -271,16 +217,17 @@ export function normalizeBdbtEntry(raw) {
     strongsDef: '',
     outlineHtml: defHtml,
     derivation: originMatch ? originMatch[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '',
-    kjvDef: '',
+    usosEs: '',
     twotOrTdnt: twotMatch ? `${twotMatch[1]} ${twotMatch[2].replace(/<[^>]+>/g, '').trim()}` : '',
     esGloss: '',
+    translatedEs: false,
     source: 'bdbt',
     updatedAt: Date.now()
-  };
+  });
 }
 
 /**
- * Normalizes an OpenScriptures Hebrew or Greek dictionary item.
+ * Normalizes an OpenScriptures Hebrew or Greek dictionary item into our Spanish-ready schema.
  */
 export function normalizeOpenScripturesEntry(rawKey, rawObj) {
   const id = normalizeStrongId(rawKey);
@@ -288,12 +235,12 @@ export function normalizeOpenScripturesEntry(rawKey, rawObj) {
   const lang = id[0];
   const num = Number(id.slice(1));
   const strongsDef = String(rawObj.strongs_def || '').trim();
-  const kjvDef = String(rawObj.kjv_def || '').trim();
-  const shortDef = kjvDef
-    ? kjvDef.replace(/\[idiom\]/gi, '').split(/[;,]/)[0].trim()
+  const rawUsage = String(rawObj.kjv_def || '').trim();
+  const shortDef = rawUsage
+    ? rawUsage.replace(/\[idiom\]/gi, '').split(/[;,]/)[0].trim()
     : strongsDef.slice(0, 90);
 
-  return {
+  return applyOfflineSpanishNormalization({
     id,
     lang,
     num,
@@ -305,12 +252,13 @@ export function normalizeOpenScripturesEntry(rawKey, rawObj) {
     strongsDef,
     outlineHtml: '',
     derivation: String(rawObj.derivation || '').trim(),
-    kjvDef,
+    usosEs: rawUsage,
     twotOrTdnt: '',
     esGloss: '',
+    translatedEs: false,
     source: 'openscriptures',
     updatedAt: Date.now()
-  };
+  });
 }
 
 /**

@@ -1058,13 +1058,26 @@ function renderInterlinearBody() {
   const isOT = ctx.book <= 39;
   const activeVerseObj = state.activeChapterA.find((x) => Number(x.verse) === ctx.verse);
   const activePlain = activeVerseObj ? stripStrongAndHtml(activeVerseObj.text) : '';
+  const btxPlain = stripStrongAndHtml(bundle.btx3Verse);
   const origPlain = stripStrongAndHtml(bundle.origVerse);
 
-  // 1. Context Header Card
+  // 1. Context Header Card (BTX3 primary comparison + active version + original Hebrew/Greek)
   const contextCard = document.createElement('div');
   contextCard.className = 'il-context-card';
 
-  if (activePlain && state.prefs.versionA !== bundle.origVersion) {
+  if (btxPlain) {
+    const btxDiv = document.createElement('div');
+    btxDiv.className = 'il-context-ref-verse';
+    const tag = document.createElement('span');
+    tag.className = 'version-tag';
+    tag.textContent = 'BTX3 · Comparación Principal';
+    const txt = document.createElement('div');
+    txt.textContent = btxPlain;
+    btxDiv.append(tag, txt);
+    contextCard.appendChild(btxDiv);
+  }
+
+  if (activePlain && state.prefs.versionA !== 'BTX3' && state.prefs.versionA !== bundle.origVersion) {
     const refDiv = document.createElement('div');
     refDiv.className = 'il-context-ref-verse';
     const tag = document.createElement('span');
@@ -1102,11 +1115,6 @@ function renderInterlinearBody() {
 
     origDiv.append(tag, origLine, trLine);
     contextCard.appendChild(origDiv);
-  } else if (bundle.kjvVerse) {
-    const fallbackNote = document.createElement('div');
-    fallbackNote.className = 'muted small';
-    fallbackNote.textContent = 'Modo offline: mostrando interlineal reconstruido desde KJV + Léxico Strong.';
-    contextCard.appendChild(fallbackNote);
   }
 
   container.appendChild(contextCard);
@@ -1115,7 +1123,7 @@ function renderInterlinearBody() {
   const rows = buildInterlinearRows(
     ctx.book,
     bundle.origVerse,
-    bundle.kjvVerse,
+    bundle.btx3Verse,
     bundle.lexiconMap,
     state.prefs.translitStyle
   );
@@ -1125,7 +1133,7 @@ function renderInterlinearBody() {
     empty.className = 'empty-state';
     empty.textContent = navigator.onLine
       ? 'No se encontraron datos interlineales para este versículo.'
-      : 'Estás sin conexión y este capítulo aún no está guardado en WLCa/TISCH/KJV. Descárgalos en Biblioteca para uso offline.';
+      : 'Estás sin conexión y este capítulo aún no está guardado en WLCa/TISCH/BTX3. Descárgalos en Biblioteca para uso offline.';
     container.appendChild(empty);
     return;
   }
@@ -1135,7 +1143,7 @@ function renderInterlinearBody() {
     wrap.className = 'il-table-wrap';
     const table = document.createElement('table');
     table.className = 'il-table';
-    table.innerHTML = `<thead><tr><th>${isOT ? 'Hebreo' : 'Griego'}</th><th>Translit.</th><th>Strong</th><th>Glosa / Significado</th></tr></thead>`;
+    table.innerHTML = `<thead><tr><th>${isOT ? 'Hebreo' : 'Griego'}</th><th>Translit.</th><th>Strong</th><th>Significado (Español)</th></tr></thead>`;
     const tbody = document.createElement('tbody');
 
     for (const r of rows) {
@@ -1170,18 +1178,13 @@ function renderInterlinearBody() {
       }
 
       const tdGloss = document.createElement('td');
-      const glossParts = [];
       if (r.esGloss) {
         const esSpan = document.createElement('strong');
         esSpan.textContent = r.esGloss;
         tdGloss.appendChild(esSpan);
-        if (r.kjvGloss) {
-          tdGloss.appendChild(document.createTextNode(` · ${r.kjvGloss}`));
-        }
       } else {
-        tdGloss.textContent = r.kjvGloss || r.shortDef || '—';
+        tdGloss.textContent = r.shortDef || '—';
       }
-      void glossParts;
 
       tr.append(tdOrig, tdTranslit, tdStrong, tdGloss);
       if (r.strongs.length > 0) {
@@ -1221,11 +1224,8 @@ function renderInterlinearBody() {
         esEl.className = 'es-gloss';
         esEl.textContent = r.esGloss;
         gloss.appendChild(esEl);
-        if (r.kjvGloss) {
-          gloss.appendChild(document.createTextNode(` · KJV: ${r.kjvGloss}`));
-        }
       } else {
-        gloss.textContent = r.kjvGloss || r.shortDef || 'Toca para ver léxico';
+        gloss.textContent = r.shortDef || 'Toca para ver definición';
       }
 
       left.append(top, gloss);
@@ -1428,13 +1428,13 @@ function renderStrongModalBody(entry, requestedId) {
     body.appendChild(sec);
   }
 
-  // 4. Strong's Concise Definition & KJV Renderings
-  if (entry.strongsDef || entry.kjvDef) {
+  // 4. Strong's Concise Definition & Spanish Usages
+  if (entry.strongsDef || entry.usosEs) {
     const sec = document.createElement('div');
     sec.className = 'lex-section';
     const title = document.createElement('h4');
     title.className = 'lex-section-title';
-    title.textContent = 'Definición de Strong y Usos';
+    title.textContent = 'Definición de Strong y Usos Bíblicos';
     sec.appendChild(title);
 
     if (entry.strongsDef) {
@@ -1443,11 +1443,11 @@ function renderStrongModalBody(entry, requestedId) {
       p.appendChild(renderSanitizedLexiconHtml(escapeHtml(entry.strongsDef), onRefClick));
       sec.appendChild(p);
     }
-    if (entry.kjvDef) {
+    if (entry.usosEs) {
       const p = document.createElement('p');
       p.className = 'muted small';
       p.style.margin = '0';
-      p.innerHTML = `<strong>Traducido como:</strong> ${escapeHtml(entry.kjvDef)}`;
+      p.innerHTML = `<strong>Usos en español:</strong> ${escapeHtml(entry.usosEs)}`;
       sec.appendChild(p);
     }
     body.appendChild(sec);
@@ -1497,9 +1497,9 @@ function renderStrongModalBody(entry, requestedId) {
       const res = await findStrongOccurrences(entry.id, entry);
       if (res.refs.length === 0) {
         occStatus.textContent =
-          'No se encontraron ocurrencias en caché. Descarga WLCa, TISCH o KJV en Biblioteca para concordancia offline completa.';
+          'No se encontraron ocurrencias en caché. Descarga BTX3, WLCa o TISCH en Biblioteca para concordancia offline completa.';
       } else {
-        const modeTxt = res.mode === 'offline-full' ? 'concordancia offline completa' : 'caché y búsqueda en línea';
+        const modeTxt = res.mode === 'offline-full' ? 'concordancia offline completa' : 'caché y búsqueda en línea (BTX3)';
         occStatus.textContent = `${res.refs.length} versículos encontrados (${modeTxt}):`;
         const expectedNum = entry.id.slice(1);
         const expectedLang = entry.id[0];
@@ -1512,10 +1512,20 @@ function renderStrongModalBody(entry, requestedId) {
 
           const refEl = document.createElement('div');
           refEl.className = 'occurrence-ref';
-          refEl.textContent = `${b.nameEs} ${item.chapter}:${item.verse} (${item.translation})`;
+          refEl.textContent = `${b.nameEs} ${item.chapter}:${item.verse} (${item.btxText ? 'BTX3 + ' + item.translation : item.translation})`;
+
+          if (item.btxText) {
+            const btxEl = document.createElement('div');
+            btxEl.className = 'occurrence-text';
+            btxEl.style.marginBottom = '4px';
+            btxEl.textContent = item.btxText;
+            card.append(refEl, btxEl);
+          } else {
+            card.appendChild(refEl);
+          }
 
           const txtEl = document.createElement('div');
-          txtEl.className = 'occurrence-text';
+          txtEl.className = 'occurrence-text muted small';
           const markedHtml = escapeHtml(
             item.text
               .replace(wordHighlightRe, '[[MARK]]$1[[/MARK]]')
@@ -1532,8 +1542,12 @@ function renderStrongModalBody(entry, requestedId) {
           }
           txtEl.innerHTML = cleanMarked;
 
-          card.append(refEl, txtEl);
+          card.appendChild(txtEl);
           card.addEventListener('click', () => {
+            if (state.prefs.versionA !== 'BTX3') {
+              state.prefs.versionA = 'BTX3';
+              savePrefs();
+            }
             closeModal('modal-strongs');
             closeModal('modal-interlinear');
             closeModal('modal-verse');
@@ -1599,7 +1613,7 @@ async function runLexiconSearch() {
 function renderLexiconCards(entries, container) {
   container.innerHTML = '';
   if (!entries.length) {
-    container.innerHTML = '<div class="empty-state">No se encontraron términos con ese criterio. Prueba buscar por código (ej. H7462, G25) o palabra en inglés/español.</div>';
+    container.innerHTML = '<div class="empty-state">No se encontraron términos con ese criterio. Prueba buscar por código (ej. H7462, G25) o palabra en español (pastor, gracia, paz).</div>';
     return;
   }
 

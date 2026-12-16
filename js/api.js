@@ -21,6 +21,10 @@ import {
   normalizeOpenScripturesEntry,
   normalizeStrongId
 } from './strongs.js';
+import {
+  mapSpanishQueryToEnglishTerms,
+  translateEntryToSpanishOnline
+} from './strongs-es.js';
 
 const BOLLS_BASE = 'https://bolls.life';
 const OS_HEBREW_URL = 'https://cdn.jsdelivr.net/gh/openscriptures/strongs@master/hebrew/strongs-hebrew-dictionary.js';
@@ -466,9 +470,11 @@ async function fetchStrongFromBollsOnline(strongId) {
     const exact = arr.find((item) => normalizeStrongId(item.topic) === id) || arr[0];
     const normalized = normalizeBdbtEntry(exact);
     if (normalized) {
-      await saveStrongEntry(normalized);
+      const translated = await translateEntryToSpanishOnline(normalized);
+      await saveStrongEntry(translated);
+      return translated;
     }
-    return normalized;
+    return null;
   } catch {
     return null;
   }
@@ -479,13 +485,17 @@ export async function getStrongDefinition(rawId, preferOnlineEnrich = true) {
   if (!id) return null;
 
   const local = await getStrongEntry(id);
-  // If we already have a full BDBT or OpenScriptures entry in IndexedDB, return instantly
-  if (local && (local.source === 'bdbt' || local.source === 'openscriptures' || local.source === 'local')) {
+  // If we already have a full Spanish-translated entry in IndexedDB, return instantly
+  if (local && (local.translatedEs || local.source === 'starter')) {
     return local;
   }
 
-  // If starter only (or missing) and online, fetch full BDB/Thayer outline & cache permanently
   if (preferOnlineEnrich && navigator.onLine) {
+    if (local && (local.source === 'bdbt' || local.source === 'openscriptures' || local.source === 'local')) {
+      const translated = await translateEntryToSpanishOnline(local);
+      await saveStrongEntry(translated);
+      return await getStrongEntry(id);
+    }
     const remote = await fetchStrongFromBollsOnline(id);
     if (remote) {
       return await getStrongEntry(id);
@@ -501,31 +511,39 @@ export async function getInterlinearVerseBundle(book, chapter, verse) {
   const vNum = Number(verse);
   const origVersion = bNum <= 39 ? 'WLCa' : 'TISCH';
 
-  const [origRes, kjvRes] = await Promise.allSettled([
+  const [origRes, btxRes] = await Promise.allSettled([
     getChapter(origVersion, bNum, cNum),
-    getChapter('KJV', bNum, cNum)
+    getChapter('BTX3', bNum, cNum)
   ]);
 
   const origVerses = origRes.status === 'fulfilled' ? origRes.value.verses : [];
-  const kjvVerses = kjvRes.status === 'fulfilled' ? kjvRes.value.verses : [];
+  const btxVerses = btxRes.status === 'fulfilled' ? btxRes.value.verses : [];
 
   const origVerse = origVerses.find((v) => Number(v.verse) === vNum)?.text || '';
-  const kjvVerse = kjvVerses.find((v) => Number(v.verse) === vNum)?.text || '';
+  const btx3Verse = btxVerses.find((v) => Number(v.verse) === vNum)?.text || '';
 
-  const strongIds = [
-    ...extractStrongIdsFromText(origVerse, bNum),
-    ...extractStrongIdsFromText(kjvVerse, bNum)
-  ];
-
+  const strongIds = extractStrongIdsFromText(origVerse, bNum);
   const lexiconMap = await getStrongEntriesBatch(strongIds);
 
-  // Lazy-fetch any missing Strong IDs in parallel (capped safely) when online
-  const missingIds = Array.from(new Set(strongIds)).filter((sid) => !lexiconMap.has(sid));
-  if (missingIds.length > 0 && navigator.onLine) {
+  // Lazy-fetch & translate to Spanish any missing or untranslated Strong IDs in this verse when online
+  const uniqueIds = Array.from(new Set(strongIds));
+  const idsNeedingWork = uniqueIds.filter((sid) => {
+    const entry = lexiconMap.get(sid);
+    return !entry || (!entry.translatedEs && entry.source !== 'starter');
+  });
+
+  if (idsNeedingWork.length > 0 && navigator.onLine) {
     await Promise.allSettled(
-      missingIds.slice(0, 24).map(async (sid) => {
-        const fetched = await fetchStrongFromBollsOnline(sid);
-        if (fetched) lexiconMap.set(sid, fetched);
+      idsNeedingWork.slice(0, 24).map(async (sid) => {
+        const existing = lexiconMap.get(sid);
+        if (existing) {
+          const translated = await translateEntryToSpanishOnline(existing);
+          await saveStrongEntry(translated);
+          lexiconMap.set(sid, translated);
+        } else {
+          const fetched = await fetchStrongFromBollsOnline(sid);
+          if (fetched) lexiconMap.set(sid, fetched);
+        }
       })
     );
   }
@@ -533,9 +551,9 @@ export async function getInterlinearVerseBundle(book, chapter, verse) {
   return {
     origVersion,
     origVerse,
-    kjvVerse,
+    btx3Verse,
     lexiconMap,
-    totalChapterVerses: Math.max(origVerses.length, kjvVerses.length)
+    totalChapterVerses: Math.max(origVerses.length, btxVerses.length)
   };
 }
 
@@ -547,30 +565,46 @@ export async function searchStrongDictionary(query, langFilter = 'ALL') {
     return { results: offlineResults, source: 'offline' };
   }
 
-  try {
-    const res = await fetch(`${BOLLS_BASE}/dictionary-definition/BDBT/${encodeURIComponent(trimmed)}/?extended=true`);
-    if (res.ok) {
+  // Query Bolls BDBT using the query AND mapped English keywords for Spanish search terms
+  const mappedEn = mapSpanishQueryToEnglishTerms(trimmed);
+  const queriesToTry = [trimmed, ...mappedEn.slice(0, 2)];
+  const mergedMap = new Map(offlineResults.map((x) => [x.id, x]));
+
+  for (const qTerm of queriesToTry) {
+    try {
+      const res = await fetch(`${BOLLS_BASE}/dictionary-definition/BDBT/${encodeURIComponent(qTerm)}/?extended=true`);
+      if (!res.ok) continue;
       const arr = await res.json();
-      if (Array.isArray(arr) && arr.length > 0) {
-        const mergedMap = new Map(offlineResults.map((x) => [x.id, x]));
-        for (const raw of arr.slice(0, 30)) {
+      if (!Array.isArray(arr) || arr.length === 0) continue;
+      const topSlice = arr.slice(0, 15);
+      await Promise.allSettled(
+        topSlice.map(async (raw) => {
           const norm = normalizeBdbtEntry(raw);
-          if (!norm) continue;
-          if (langFilter !== 'ALL' && norm.lang !== langFilter) continue;
-          await saveStrongEntry(norm);
+          if (!norm) return;
+          if (langFilter !== 'ALL' && norm.lang !== langFilter) return;
+          const existing = await getStrongEntry(norm.id);
+          if (existing && (existing.translatedEs || existing.source === 'starter')) {
+            if (!mergedMap.has(existing.id)) mergedMap.set(existing.id, existing);
+            return;
+          }
+          const translated = await translateEntryToSpanishOnline(norm);
+          await saveStrongEntry(translated);
           const fresh = await getStrongEntry(norm.id);
           if (fresh && !mergedMap.has(fresh.id)) {
             mergedMap.set(fresh.id, fresh);
           }
-        }
-        return { results: Array.from(mergedMap.values()).slice(0, 60), source: 'online+offline' };
-      }
+        })
+      );
+      if (mergedMap.size >= 25) break;
+    } catch {
+      // ignore individual query errors
     }
-  } catch {
-    // ignore online error and return offline results
   }
 
-  return { results: offlineResults, source: 'offline' };
+  return {
+    results: Array.from(mergedMap.values()).slice(0, 60),
+    source: mergedMap.size > offlineResults.length ? 'online+offline' : 'offline'
+  };
 }
 
 export async function findStrongOccurrences(rawId, entry = null) {
@@ -579,7 +613,7 @@ export async function findStrongOccurrences(rawId, entry = null) {
 
   const offline = await findOfflineStrongOccurrences(id, 120);
 
-  // Supplement with STARTER_CHAPTERS if not already present
+  // Supplement with STARTER_CHAPTERS (WLCa / TISCH) if not already present
   const seen = new Set(offline.refs.map((r) => `${r.book}:${r.chapter}:${r.verse}`));
   const expectedNum = id.slice(1);
   const expectedLang = id[0];
@@ -601,34 +635,64 @@ export async function findStrongOccurrences(rawId, entry = null) {
           book: bNum,
           chapter: cNum,
           verse: v.verse,
-          text: v.text
+          text: v.text,
+          btxText: ''
         });
       }
     }
   }
 
-  if (offline.refs.length > 0 && offline.translationsSearched.length > 0) {
-    offline.refs.sort((a, b) => a.book - b.book || a.chapter - b.chapter || a.verse - b.verse);
-    return { refs: offline.refs, mode: 'offline-full', translationsSearched: offline.translationsSearched };
+  // Enrich offline results with BTX3 text for first chapters when online
+  if (offline.refs.length > 0) {
+    if (navigator.onLine) {
+      const chapKeysToFetch = [];
+      const seenChaps = new Set();
+      for (const item of offline.refs) {
+        if (item.btxText) continue;
+        const ck = `${item.book}:${item.chapter}`;
+        if (!seenChaps.has(ck)) {
+          seenChaps.add(ck);
+          chapKeysToFetch.push([item.book, item.chapter]);
+        }
+        if (chapKeysToFetch.length >= 10) break;
+      }
+      if (chapKeysToFetch.length > 0) {
+        const btxChapMap = new Map();
+        await Promise.allSettled(
+          chapKeysToFetch.map(async ([b, c]) => {
+            const res = await getChapter('BTX3', b, c);
+            btxChapMap.set(`${b}:${c}`, res.verses);
+          })
+        );
+        for (const item of offline.refs) {
+          if (!item.btxText) {
+            const vs = btxChapMap.get(`${item.book}:${item.chapter}`);
+            const found = vs?.find((x) => Number(x.verse) === Number(item.verse));
+            if (found) item.btxText = stripHtml(found.text);
+          }
+        }
+      }
+    }
+    if (offline.translationsSearched.length > 0) {
+      offline.refs.sort((a, b) => a.book - b.book || a.chapter - b.chapter || a.verse - b.verse);
+      return { refs: offline.refs, mode: 'offline-full', translationsSearched: offline.translationsSearched };
+    }
   }
 
-  // Online fallback: search KJV via Bolls using English shortDef/kjvDef keyword and filter exact Strong tag
+  // Online fallback: search BTX3 with Spanish keywords & verify Strong tag in WLCa / TISCH
   if (navigator.onLine && entry) {
-    const candidateTerms = [];
-    if (entry.shortDef) {
-      const cleaned = entry.shortDef.replace(/\[.*?\]/g, '').replace(/[^a-zA-Z\s]/g, ' ').trim();
-      const firstWord = cleaned.split(/\s+/).find((w) => w.length >= 3);
-      if (firstWord) candidateTerms.push(firstWord);
-    }
-    if (entry.kjvDef) {
-      const firstKjv = entry.kjvDef.replace(/\[.*?\]/g, '').split(/[;,]/)[0].replace(/[^a-zA-Z\s]/g, ' ').trim();
-      const w = firstKjv.split(/\s+/).find((x) => x.length >= 3);
-      if (w && !candidateTerms.includes(w)) candidateTerms.push(w);
-    }
+    const origVersion = expectedLang === 'H' ? 'WLCa' : 'TISCH';
+    const rawSpanishText = entry.esGloss || entry.shortDef || '';
+    const spanishWords = rawSpanishText
+      .replace(/[()[\].,;:¿?¡!]/g, ' ')
+      .split(/[/\s]+/)
+      .map((w) => w.trim())
+      .filter((w) => w.length >= 4 && !['para', 'como', 'todo', 'esta', 'estar', 'sobre', 'entre', 'hacia', 'desde', 'sentido'].includes(w.toLowerCase()));
 
-    for (const term of candidateTerms.slice(0, 2)) {
+    const candidateHits = [];
+    for (const term of spanishWords.slice(0, 2)) {
       try {
-        const url = `${BOLLS_BASE}/v2/find/KJV?search=${encodeURIComponent(term)}&match_whole=false&page=1`;
+        const url = `${BOLLS_BASE}/v2/find/BTX3?search=${encodeURIComponent(term)}&match_whole=false&page=1`;
         const res = await fetch(url);
         if (!res.ok) continue;
         const data = await res.json();
@@ -637,21 +701,54 @@ export async function findStrongOccurrences(rawId, entry = null) {
           const bNum = Number(r.book);
           if (expectedLang === 'H' && bNum > 39) continue;
           if (expectedLang === 'G' && bNum < 40) continue;
-          if (!tagRe.test(r.text || '')) continue;
-          const bcv = `${bNum}:${r.chapter}:${r.verse}`;
-          if (!seen.has(bcv)) {
-            seen.add(bcv);
-            offline.refs.push({
-              translation: 'KJV',
-              book: bNum,
-              chapter: Number(r.chapter),
-              verse: Number(r.verse),
-              text: String(r.text).replace(/<\/?mark>/gi, '')
-            });
-          }
+          candidateHits.push({
+            book: bNum,
+            chapter: Number(r.chapter),
+            verse: Number(r.verse),
+            btxText: stripHtml(String(r.text || '').replace(/<\/?mark>/gi, ''))
+          });
         }
       } catch {
         // ignore search error
+      }
+    }
+
+    // Verify Strong ID in original WLCa / TISCH chapters (capped to first 12 unique chapters)
+    const uniqueChaps = [];
+    const chapSet = new Set();
+    for (const hit of candidateHits) {
+      const ck = `${hit.book}:${hit.chapter}`;
+      if (!chapSet.has(ck)) {
+        chapSet.add(ck);
+        uniqueChaps.push([hit.book, hit.chapter]);
+      }
+      if (uniqueChaps.length >= 12) break;
+    }
+
+    const origChapMap = new Map();
+    await Promise.allSettled(
+      uniqueChaps.map(async ([b, c]) => {
+        const res = await getChapter(origVersion, b, c);
+        origChapMap.set(`${b}:${c}`, res.verses);
+      })
+    );
+
+    for (const hit of candidateHits) {
+      const vs = origChapMap.get(`${hit.book}:${hit.chapter}`);
+      if (!vs) continue;
+      const origV = vs.find((x) => Number(x.verse) === hit.verse);
+      if (!origV || !tagRe.test(origV.text || '')) continue;
+      const bcv = `${hit.book}:${hit.chapter}:${hit.verse}`;
+      if (!seen.has(bcv)) {
+        seen.add(bcv);
+        offline.refs.push({
+          translation: origVersion,
+          book: hit.book,
+          chapter: hit.chapter,
+          verse: hit.verse,
+          text: origV.text,
+          btxText: hit.btxText
+        });
       }
     }
   }
@@ -760,8 +857,9 @@ export async function importLocalStrongsFile(file, onProgress) {
           strongsDef: String(item.strongs_def || item.definicion || item.definition || '').trim(),
           outlineHtml: String(item.outlineHtml || '').trim(),
           derivation: String(item.derivation || item.origen || '').trim(),
-          kjvDef: String(item.kjv_def || item.rv || '').trim(),
+          usosEs: String(item.usosEs || item.usos || item.rv || item.kjv_def || '').trim(),
           esGloss: String(item.esGloss || item.definicion || item.short_definition || '').trim(),
+          translatedEs: Boolean(item.esGloss || item.definicion || item.definicion_corta || item.usosEs),
           source: 'local',
           updatedAt: Date.now()
         });
@@ -784,8 +882,9 @@ export async function importLocalStrongsFile(file, onProgress) {
         strongsDef: String(item.strongs_def || item.definicion || item.definition || '').trim(),
         outlineHtml: String(item.outlineHtml || '').trim(),
         derivation: String(item.derivation || item.origen || '').trim(),
-        kjvDef: String(item.kjv_def || '').trim(),
+        usosEs: String(item.usosEs || item.usos || item.rv || item.kjv_def || '').trim(),
         esGloss: String(item.esGloss || item.definicion || '').trim(),
+        translatedEs: Boolean(item.esGloss || item.definicion || item.definicion_corta || item.usosEs),
         source: 'local',
         updatedAt: Date.now()
       });

@@ -1,5 +1,6 @@
 import { hasHebrew, transliterateHebrew } from './hebrew.js';
 import { STARTER_STRONGS } from './starter-strongs.js';
+import { applyOfflineSpanishNormalization, mapSpanishQueryToEnglishTerms } from './strongs-es.js';
 import {
   extractStrongIdsFromText,
   hasStrongTags,
@@ -330,15 +331,16 @@ export async function searchOfflineVerses(translation, normalizedQuery, testamen
 function mergeWithStarter(id, dbEntry) {
   const starter = STARTER_STRONGS[id];
   if (!dbEntry && !starter) return null;
-  if (!dbEntry) return { ...starter, source: 'starter' };
-  if (!starter) return dbEntry;
+  if (!dbEntry) return { ...starter, source: 'starter', translatedEs: true };
+  const normalized = applyOfflineSpanishNormalization(dbEntry);
+  if (!starter) return normalized;
   return {
     ...starter,
-    ...dbEntry,
-    esGloss: dbEntry.esGloss || starter.esGloss || '',
-    shortDef: dbEntry.shortDef || starter.shortDef || '',
-    strongsDef: dbEntry.strongsDef || starter.strongsDef || '',
-    kjvDef: dbEntry.kjvDef || starter.kjvDef || ''
+    ...normalized,
+    esGloss: normalized.esGloss || starter.esGloss || '',
+    shortDef: (normalized.translatedEs ? normalized.shortDef : '') || starter.shortDef || normalized.shortDef || '',
+    strongsDef: (normalized.translatedEs ? normalized.strongsDef : '') || starter.strongsDef || normalized.strongsDef || '',
+    usosEs: normalized.usosEs || starter.usosEs || ''
   };
 }
 
@@ -503,6 +505,7 @@ export async function searchOfflineStrongs(rawQuery, langFilter = 'ALL', limit =
       .slice(0, limit);
   }
 
+  const mappedEnTerms = mapSpanishQueryToEnglishTerms(q);
   const scored = [];
   for (const entry of candidates.values()) {
     let score = 0;
@@ -512,13 +515,13 @@ export async function searchOfflineStrongs(rawQuery, langFilter = 'ALL', limit =
     else if (entry.id.toLowerCase().startsWith(qLower)) score = 800;
     else {
       const fields = [
-        { val: entry.esGloss, w: 600 },
-        { val: entry.shortDef, w: 550 },
+        { val: entry.esGloss, w: 650 },
+        { val: entry.shortDef, w: 580 },
         { val: entry.xlit, w: 500 },
         { val: entry.lemma, w: 500 },
-        { val: entry.kjvDef, w: 350 },
-        { val: entry.strongsDef, w: 250 },
-        { val: entry.outlineHtml ? stripStrongAndHtml(entry.outlineHtml) : '', w: 150 }
+        { val: entry.usosEs || entry.kjvDef, w: 350 },
+        { val: entry.strongsDef, w: 280 },
+        { val: entry.outlineHtml ? stripStrongAndHtml(entry.outlineHtml) : '', w: 160 }
       ];
       for (const f of fields) {
         if (!f.val) continue;
@@ -531,6 +534,8 @@ export async function searchOfflineStrongs(rawQuery, langFilter = 'ALL', limit =
           score = Math.max(score, f.w + 200);
         } else if (normVal.includes(qLower)) {
           score = Math.max(score, f.w);
+        } else if (mappedEnTerms.length > 0 && mappedEnTerms.some((en) => normVal.includes(en))) {
+          score = Math.max(score, Math.round(f.w * 0.8));
         }
       }
     }
@@ -556,14 +561,15 @@ export async function findOfflineStrongOccurrences(strongId, limit = 120) {
   const seenKeys = new Set();
   const translationsSearched = new Set();
 
-  // Prefer original language translations first (WLCa / TISCH), then KJV / ASV
-  const priorityOrder = { WLCa: 1, TISCH: 1, KJV: 2, ASV: 3 };
+  // Prefer original language translations first (WLCa / TISCH)
+  const priorityOrder = { WLCa: 1, TISCH: 1, ASV: 2, KJV: 3 };
   concMatches.sort((a, b) => (priorityOrder[a.translation] || 9) - (priorityOrder[b.translation] || 9));
 
   const vbStore = tx.objectStore('verses_bulk');
   const verseRequests = [];
 
   for (const match of concMatches) {
+    if (match.translation === 'KJV') continue;
     translationsSearched.add(match.translation);
     for (const [b, c, v] of match.refs || []) {
       const bcvKey = `${b}:${c}:${v}`;
@@ -588,22 +594,39 @@ export async function findOfflineStrongOccurrences(strongId, limit = 120) {
           const req = vbStore.get(item.key);
           req.onsuccess = () => {
             if (req.result) {
-              results.push({
-                translation: item.translation,
-                book: item.book,
-                chapter: item.chapter,
-                verse: item.verse,
-                text: req.result.text
-              });
+              const btxReq = vbStore.get(`BTX3:${item.book}:${item.chapter}:${item.verse}`);
+              btxReq.onsuccess = () => {
+                results.push({
+                  translation: item.translation,
+                  book: item.book,
+                  chapter: item.chapter,
+                  verse: item.verse,
+                  text: req.result.text,
+                  btxText: btxReq.result ? stripHtml(btxReq.result.text) : ''
+                });
+                resolve();
+              };
+              btxReq.onerror = () => {
+                results.push({
+                  translation: item.translation,
+                  book: item.book,
+                  chapter: item.chapter,
+                  verse: item.verse,
+                  text: req.result.text,
+                  btxText: ''
+                });
+                resolve();
+              };
+            } else {
+              resolve();
             }
-            resolve();
           };
           req.onerror = () => resolve();
         })
     )
   );
 
-  // Also scan individual cached chapters if we have room
+  // Also scan individual cached chapters (WLCa / TISCH) if we have room
   if (results.length < limit) {
     const chStore = tx.objectStore('chapters');
     const allChapters = await reqPromise(chStore.getAll());
@@ -612,6 +635,7 @@ export async function findOfflineStrongOccurrences(strongId, limit = 120) {
     const tagRe = new RegExp(`<S>\\s*(?:${expectedLang})?0*${expectedNum}\\s*<\\/S>`, 'i');
 
     for (const ch of allChapters) {
+      if (ch.translation === 'KJV') continue;
       if (expectedLang === 'H' && ch.book > 39) continue;
       if (expectedLang === 'G' && ch.book < 40) continue;
       for (const v of ch.verses || []) {
@@ -620,12 +644,17 @@ export async function findOfflineStrongOccurrences(strongId, limit = 120) {
         if (seenKeys.has(bcvKey)) continue;
         seenKeys.add(bcvKey);
         translationsSearched.add(ch.translation);
+        const btxChap = allChapters.find(
+          (x) => x.translation === 'BTX3' && x.book === ch.book && x.chapter === ch.chapter
+        );
+        const btxVerse = btxChap?.verses?.find((bv) => Number(bv.verse) === Number(v.verse));
         results.push({
           translation: ch.translation,
           book: ch.book,
           chapter: ch.chapter,
           verse: v.verse,
-          text: v.text
+          text: v.text,
+          btxText: btxVerse ? stripHtml(btxVerse.text) : ''
         });
         if (results.length >= limit) break;
       }
