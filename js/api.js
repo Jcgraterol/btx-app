@@ -22,6 +22,7 @@ import {
   normalizeStrongId
 } from './strongs.js';
 import {
+  hasUntranslatedEnglish,
   mapSpanishQueryToEnglishTerms,
   translateEntryToSpanishOnline
 } from './strongs-es.js';
@@ -491,7 +492,7 @@ export async function getStrongDefinition(rawId, preferOnlineEnrich = true) {
 
   const local = await getStrongEntry(id);
   // If we already have a full Spanish-translated entry in IndexedDB, return instantly
-  if (local && (local.translatedEs || local.source === 'starter')) {
+  if (local && ((local.translatedEs && !hasUntranslatedEnglish(local)) || local.source === 'starter')) {
     return local;
   }
 
@@ -534,7 +535,7 @@ export async function getInterlinearVerseBundle(book, chapter, verse) {
   const uniqueIds = Array.from(new Set(strongIds));
   const idsNeedingWork = uniqueIds.filter((sid) => {
     const entry = lexiconMap.get(sid);
-    return !entry || (!entry.translatedEs && entry.source !== 'starter');
+    return !entry || ((!entry.translatedEs || hasUntranslatedEnglish(entry)) && entry.source !== 'starter');
   });
 
   if (idsNeedingWork.length > 0 && navigator.onLine) {
@@ -588,7 +589,7 @@ export async function searchStrongDictionary(query, langFilter = 'ALL') {
           if (!norm) return;
           if (langFilter !== 'ALL' && norm.lang !== langFilter) return;
           const existing = await getStrongEntry(norm.id);
-          if (existing && (existing.translatedEs || existing.source === 'starter')) {
+          if (existing && ((existing.translatedEs && !hasUntranslatedEnglish(existing)) || existing.source === 'starter')) {
             if (!mergedMap.has(existing.id)) mergedMap.set(existing.id, existing);
             return;
           }

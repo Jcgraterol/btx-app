@@ -37,22 +37,53 @@ const STRUCTURAL_REPLACEMENTS = [
   [/\bStrong's:/gi, 'Strong:'],
   [/\ba primitive root\b/gi, 'raíz primitiva'],
   [/\ba primitive word\b/gi, 'palabra primitiva'],
+  [/\bunused root\b/gi, 'raíz en desuso'],
   [/\bof hebrew origin\b/gi, 'de origen hebreo'],
-  [/\bof uncertain affinity\b/gi, 'de origen incierto'],
+  [/\bof aramaic origin\b/gi, 'de origen arameo'],
+  [/\bof chaldee origin\b/gi, 'de origen caldeo'],
+  [/\bof foreign origin\b/gi, 'de origen extranjero'],
+  [/\bof uncertain affinity\b/gi, 'de afinidad incierta'],
+  [/\bof uncertain derivation\b/gi, 'de derivación incierta'],
+  [/\bof uncertain origin\b/gi, 'de origen incierto'],
   [/\bprimary verb\b/gi, 'verbo primario'],
+  [/\bprimary preposition\b/gi, 'preposición primaria'],
+  [/\bprimary particle\b/gi, 'partícula primaria'],
+  [/\bapparently a\b/gi, 'aparentemente'],
+  [/\bprobably from\b/gi, 'probablemente de'],
+  [/\bperhaps from\b/gi, 'quizás de'],
+  [/\bcontracted from\b/gi, 'contraído de'],
+  [/\bprolonged from\b/gi, 'prolongado de'],
+  [/\breduplicated from\b/gi, 'reduplicado de'],
+  [/\bshortened from\b/gi, 'abreviado de'],
+  [/\bfrom the same as\b/gi, 'de lo mismo que'],
+  [/\bakin to\b/gi, 'afín a'],
+  [/\bby implication\b/gi, 'por implicación'],
+  [/\bin the sense of\b/gi, 'en el sentido de'],
+  [/\bthat is\b/gi, 'es decir'],
+  [/\bespecially\b/gi, 'especialmente'],
   [/\bfiguratively\b/gi, 'en sentido figurado'],
   [/\bliterally\b/gi, 'literalmente'],
   [/\bspecifically\b/gi, 'específicamente'],
   [/\bproperly\b/gi, 'propiamente'],
   [/\bgenerally\b/gi, 'en general'],
+  [/\bcollectively\b/gi, 'colectivamente'],
   [/\bcorresponding to\b/gi, 'correspondiente a'],
+  [/\bcompare with\b/gi, 'comparar con'],
   [/\bcompare\b/gi, 'comparar con'],
+  [/\bsee also\b/gi, 'véase también'],
+  [/\bneuter of\b/gi, 'neutro de'],
+  [/\bplural of\b/gi, 'plural de'],
+  [/\bfeminine of\b/gi, 'femenino de'],
+  [/\bmasculine of\b/gi, 'masculino de'],
   [/\bfrom\s+([HG]\d+)/gi, 'de $1'],
   [/\band\s+([HG]\d+)/gi, 'y $1'],
   [/\b\(Niphal\)/gi, '(Nifal)'],
   [/\b\(Hiphil\)/gi, '(Hifil)'],
   [/\b\(Hophal\)/gi, '(Hofal)'],
   [/\b\(Hithpael\)/gi, '(Hitpael)'],
+  [/\b\(Piel\)/gi, '(Piel)'],
+  [/\b\(Pual\)/gi, '(Pual)'],
+  [/\b\(Qal\)/gi, '(Qal)'],
   [/\b\(Polel\)/gi, '(Polel)'],
   [/\b\(of persons\)/gi, '(de personas)'],
   [/\b\(of things\)/gi, '(de cosas)'],
@@ -192,9 +223,23 @@ export function translateShortEnglishPhraseOffline(text) {
   return translatedHits > 0 ? result.join('').replace(/\s+/g, ' ').trim() : out;
 }
 
+const ENGLISH_PROSE_HINT_RE = /\b(the|and|that is|which|with|from|into|unto|against|among|before|between|without|through|because|specifically|figuratively|literally|properly|generally|collectively|especially|implication|apparently|probably|perhaps|uncertain|primitive root|primary verb|affection|benevolence|brotherly|meaning|plural|singular|masculine|feminine|neuter|denoting|referring|corresponding|compare|unused|contracted|prolonged|shortened|reduplicated|compound)\b/i;
+
+export function hasUntranslatedEnglish(entry) {
+  if (!entry || entry.source === 'starter') return false;
+  const fields = [
+    entry.shortDef,
+    entry.strongsDef,
+    entry.derivation,
+    entry.usosEs,
+    entry.outlineHtml ? entry.outlineHtml.replace(/<[^>]+>/g, ' ') : ''
+  ].filter(Boolean);
+  return fields.some((f) => ENGLISH_PROSE_HINT_RE.test(f));
+}
+
 export function applyOfflineSpanishNormalization(entry) {
   if (!entry) return entry;
-  if (entry.translatedEs || entry.source === 'starter') return entry;
+  if ((entry.translatedEs && !hasUntranslatedEnglish(entry)) || entry.source === 'starter') return entry;
 
   const posEs = translatePosToSpanish(entry.pos);
   let outline = entry.outlineHtml || '';
@@ -209,13 +254,14 @@ export function applyOfflineSpanishNormalization(entry) {
 
   let deriv = entry.derivation || '';
   if (deriv) {
-    for (const [re, rep] of STRUCTURAL_REPLACEMENTS) {
-      deriv = deriv.replace(re, rep);
-    }
+    deriv = translateShortEnglishPhraseOffline(deriv);
   }
 
-  const esShort = entry.esGloss || translateShortEnglishPhraseOffline(entry.shortDef);
+  const esShort = entry.esGloss && !ENGLISH_PROSE_HINT_RE.test(entry.esGloss)
+    ? entry.esGloss
+    : translateShortEnglishPhraseOffline(entry.shortDef);
   const esStrongs = entry.strongsDef ? translateShortEnglishPhraseOffline(entry.strongsDef) : '';
+  const esUsos = entry.usosEs ? translateShortEnglishPhraseOffline(entry.usosEs) : '';
 
   return {
     ...entry,
@@ -223,33 +269,128 @@ export function applyOfflineSpanishNormalization(entry) {
     esGloss: esShort || entry.esGloss || '',
     shortDef: esShort || entry.shortDef || '',
     strongsDef: esStrongs || entry.strongsDef || '',
+    usosEs: esUsos || entry.usosEs || '',
     outlineHtml: outline,
     derivation: deriv
   };
 }
 
 /**
- * Online translation helper using public GTX endpoint, preserving Strong's codes,
- * Hebrew (<he>...</he>) and Greek (<el>...</el>) tags intact.
+ * Online translation helper using public GTX endpoint with MyMemory fallback,
+ * returning { text, ok } so callers know if translation actually succeeded.
  */
-async function translateSegmentOnline(text) {
+async function translateSegmentOnlineDetailed(text) {
   const trimmed = String(text || '').trim();
-  if (!trimmed || !navigator.onLine) return trimmed;
+  if (!trimmed || !navigator.onLine) return { text: trimmed, ok: false };
   // Skip if already predominantly Spanish/non-Latin (Hebrew/Greek only)
-  if (!/[a-zA-Z]{2,}/.test(trimmed)) return trimmed;
+  if (!/[a-zA-Z]{2,}/.test(trimmed)) return { text: trimmed, ok: true };
 
+  // 1. Try Google Translate GTX
   try {
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=es&dt=t&q=${encodeURIComponent(trimmed)}`;
     const res = await fetch(url);
-    if (!res.ok) return trimmed;
-    const json = await res.json();
-    if (Array.isArray(json) && Array.isArray(json[0])) {
-      return json[0].map((seg) => (Array.isArray(seg) ? seg[0] || '' : '')).join('').trim() || trimmed;
+    if (res.ok) {
+      const json = await res.json();
+      if (Array.isArray(json) && Array.isArray(json[0])) {
+        const out = json[0].map((seg) => (Array.isArray(seg) ? seg[0] || '' : '')).join('').trim();
+        if (out) return { text: out, ok: true };
+      }
     }
-    return trimmed;
   } catch {
-    return trimmed;
+    // try fallback below
   }
+
+  // 2. Fallback: MyMemory API (for segments up to 480 chars)
+  if (trimmed.length <= 480) {
+    try {
+      const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed)}&langpair=en|es`;
+      const res = await fetch(mmUrl);
+      if (res.ok) {
+        const json = await res.json();
+        const out = json?.responseData?.translatedText;
+        if (out && typeof out === 'string' && !/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(out)) {
+          return { text: out.trim(), ok: true };
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return { text: trimmed, ok: false };
+}
+
+/**
+ * Translates BDB / Thayer outlineHtml by grouping into coherent prose blocks
+ * (preserving <he>, <el>, <a> via placeholders) so sentences translate naturally
+ * in 1-2 requests instead of fragmenting on every <i> or <b> tag.
+ */
+async function translateOutlineHtmlOnline(html) {
+  if (!html) return { html: '', ok: true };
+  // Split HTML into block-level chunks while preserving tags like <p>, <ol>, <ul>, <li>, <br>
+  const tokenMap = [];
+  let masked = html.replace(/<(he|el|a)\b[^>]*>[\s\S]*?<\/\1>/gi, (match) => {
+    const idx = tokenMap.length;
+    tokenMap.push(match);
+    return `[[T${idx}]]`;
+  });
+
+  // Remove inline formatting tags inside prose so sentences aren't fragmented
+  masked = masked.replace(/<\/?(?:i|em|b|strong|span)\b[^>]*>/gi, '');
+
+  const blockParts = masked.split(/(<\/?(?:p|div|ol|ul|li|br)\b[^>]*\/?>)/i);
+  const textIndices = [];
+  const textValues = [];
+
+  for (let i = 0; i < blockParts.length; i++) {
+    const part = blockParts[i];
+    if (!part || /^</.test(part)) continue;
+    const stripped = part.replace(/\[\[T\d+\]\]/g, '').trim();
+    if (stripped && /[a-zA-Z]{2,}/.test(stripped) && !/^[HG]\d+$/.test(stripped)) {
+      textIndices.push(i);
+      textValues.push(part.trim());
+    }
+  }
+
+  if (textValues.length === 0) {
+    return { html, ok: true };
+  }
+
+  let allOk = true;
+  const BATCH_SEP = '\n@@\n';
+  let cursor = 0;
+  while (cursor < textValues.length) {
+    const batchIdx = [];
+    const batchStr = [];
+    let len = 0;
+    while (cursor < textValues.length && len + textValues[cursor].length < 1100) {
+      batchIdx.push(textIndices[cursor]);
+      batchStr.push(textValues[cursor]);
+      len += textValues[cursor].length;
+      cursor++;
+    }
+
+    const joined = batchStr.join(BATCH_SEP);
+    const { text: translatedBatch, ok } = await translateSegmentOnlineDetailed(joined);
+    const splitParts = translatedBatch.split(/\s*@@\s*/);
+
+    if (ok && splitParts.length === batchStr.length) {
+      batchIdx.forEach((bIdx, j) => {
+        blockParts[bIdx] = ` ${splitParts[j].trim()} `;
+      });
+    } else {
+      // Sequential fallback for this small batch to avoid 429 rate-limiting
+      for (let j = 0; j < batchIdx.length; j++) {
+        const res = await translateSegmentOnlineDetailed(batchStr[j]);
+        if (!res.ok) allOk = false;
+        blockParts[batchIdx[j]] = ` ${res.text} `;
+      }
+    }
+  }
+
+  let restored = blockParts.join('');
+  restored = restored.replace(/\[\[\s*T\s*(\d+)\s*\]\]/gi, (_, idxStr) => tokenMap[Number(idxStr)] || '');
+  return { html: restored, ok: allOk };
 }
 
 /**
@@ -257,7 +398,8 @@ async function translateSegmentOnline(text) {
  * to natural Spanish when online, preserving HTML & Strong's cross-references.
  */
 export async function translateEntryToSpanishOnline(entry) {
-  if (!entry || entry.translatedEs || entry.source === 'starter' || !navigator.onLine) {
+  if (!entry) return entry;
+  if ((entry.translatedEs && !hasUntranslatedEnglish(entry)) || entry.source === 'starter' || !navigator.onLine) {
     return applyOfflineSpanishNormalization(entry);
   }
 
@@ -273,82 +415,37 @@ export async function translateEntryToSpanishOnline(entry) {
   ];
 
   let translatedFields = fieldsToTranslate;
+  let fieldsOk = true;
   if (fieldsToTranslate.some((x) => /[a-zA-Z]{2,}/.test(x))) {
     const joined = fieldsToTranslate.join(SEP);
-    const resText = await translateSegmentOnline(joined);
+    const { text: resText, ok } = await translateSegmentOnlineDetailed(joined);
     const splitRes = resText.split(/\s*\|\|\|\s*/);
-    if (splitRes.length === fieldsToTranslate.length) {
+    if (ok && splitRes.length === fieldsToTranslate.length) {
       translatedFields = splitRes;
     } else {
-      // Translate individually if delimiter shifted
-      translatedFields = await Promise.all(fieldsToTranslate.map((f) => translateSegmentOnline(f)));
+      const results = [];
+      for (const f of fieldsToTranslate) {
+        const r = await translateSegmentOnlineDetailed(f);
+        if (!r.ok && /[a-zA-Z]{2,}/.test(f)) fieldsOk = false;
+        results.push(r.text);
+      }
+      translatedFields = results;
     }
   }
 
-  // Translate BDB / Thayer outlineHtml by extracting text segments inside HTML cleanly
-  let translatedOutline = base.outlineHtml || '';
-  if (translatedOutline) {
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(`<div id="r">${translatedOutline}</div>`, 'text/html');
-      const root = doc.getElementById('r');
-      const textNodes = [];
-      const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        const parentTag = node.parentElement?.tagName?.toUpperCase() || '';
-        if (parentTag === 'HE' || parentTag === 'EL' || parentTag === 'A') continue;
-        const val = (node.nodeValue || '').trim();
-        if (val && /[a-zA-Z]{2,}/.test(val) && !/^[HG]\d+$/.test(val)) {
-          textNodes.push(node);
-        }
-      }
-
-      if (textNodes.length > 0) {
-        // Chunk into <= 1600 char batches
-        const BATCH_SEP = ' \n~#~ \n';
-        let idx = 0;
-        while (idx < textNodes.length) {
-          const batch = [];
-          let len = 0;
-          while (idx < textNodes.length && len + textNodes[idx].nodeValue.length < 1400) {
-            batch.push(textNodes[idx]);
-            len += textNodes[idx].nodeValue.length;
-            idx++;
-          }
-          const payload = batch.map((n) => n.nodeValue.trim()).join(BATCH_SEP);
-          const translatedBatch = await translateSegmentOnline(payload);
-          const parts = translatedBatch.split(/\s*~#~\s*/);
-          if (parts.length === batch.length) {
-            batch.forEach((n, i) => {
-              n.nodeValue = ` ${parts[i].trim()} `;
-            });
-          } else {
-            // Translate individually for this small batch if delimiter split didn't align
-            await Promise.all(
-              batch.map(async (n) => {
-                n.nodeValue = ` ${await translateSegmentOnline(n.nodeValue)} `;
-              })
-            );
-          }
-        }
-        translatedOutline = root.innerHTML;
-      }
-    } catch {
-      // keep offline-normalized outline if DOMParser fails
-    }
-  }
-
+  const outlineRes = await translateOutlineHtmlOnline(base.outlineHtml || '');
   const shortEs = translatedFields[0] || base.shortDef;
-  return {
+  const result = {
     ...base,
-    esGloss: entry.esGloss || shortEs,
+    esGloss: shortEs,
     shortDef: shortEs,
     strongsDef: translatedFields[1] || base.strongsDef,
     derivation: translatedFields[2] || base.derivation,
     usosEs: translatedFields[3] || base.usosEs || '',
-    outlineHtml: translatedOutline,
-    translatedEs: true,
+    outlineHtml: outlineRes.html || base.outlineHtml || '',
     updatedAt: Date.now()
   };
+
+  result.translatedEs = Boolean(fieldsOk && outlineRes.ok && !hasUntranslatedEnglish(result));
+  return result;
 }
