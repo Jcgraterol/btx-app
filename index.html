@@ -50,6 +50,10 @@
         </button>
       </div>
       <div class="top-bar-right">
+        <button id="btn-reading-mode" class="pill-btn pill-mode" type="button" title="Cambiar entre Modo Fácil y Modo Estudio"
+          aria-label="Cambiar modo de lectura">
+          <span id="label-reading-mode">Fácil</span>
+        </button>
         <button id="btn-compare-toggle" class="icon-btn" type="button" title="Comparar dos versiones"
           aria-label="Activar o desactivar comparación de versiones" aria-pressed="false">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
@@ -78,6 +82,12 @@
             <h1 class="home-title">Biblia Torrentes</h1>
           </div>
 
+          <button id="btn-home-continue" class="home-continue-btn" type="button">
+            <span class="home-continue-badge">Continuar donde me quedé</span>
+            <strong id="home-continue-label" class="home-continue-ref">Filipenses 4 · BTX3</strong>
+            <span class="home-continue-arrow" aria-hidden="true">→</span>
+          </button>
+
           <article class="daily-verse-card" aria-label="Versículo del día">
             <div class="daily-verse-top">
               <span class="badge badge-accent">Versículo del día</span>
@@ -92,6 +102,13 @@
             </div>
           </article>
 
+          <section id="home-topics-section" class="home-topics-section" aria-label="Guías temáticas para empezar">
+            <div class="home-topics-head">
+              <h2 class="home-section-title">¿Por dónde quieres empezar?</h2>
+            </div>
+            <div id="home-topics-grid" class="home-topics-grid"></div>
+          </section>
+
           <div class="home-quick-grid">
             <button id="btn-home-bible" class="home-action-card home-action-primary" type="button">
               <span class="home-action-icon" aria-hidden="true">
@@ -101,7 +118,7 @@
                 </svg>
               </span>
               <span class="home-action-title">Biblia</span>
-              <span id="home-continue-label" class="home-action-sub">Continuar lectura</span>
+              <span class="home-action-sub">Explorar libros y capítulos</span>
             </button>
 
             <button id="btn-home-lexicon" class="home-action-card" type="button">
@@ -158,6 +175,11 @@
           </div>
         </div>
 
+        <aside id="chapter-summary-box" class="chapter-summary-box hidden" aria-label="Resumen del capítulo">
+          <div class="chapter-summary-label">¿De qué trata este capítulo?</div>
+          <p id="chapter-summary-text" class="chapter-summary-text"></p>
+        </aside>
+
         <div id="reader-container" class="reader-container">
           <!-- Verses rendered here -->
         </div>
@@ -185,7 +207,7 @@
                 <path d="m21 21-4.3-4.3" />
               </svg>
               <input id="search-input" type="search"
-                placeholder="Libro, referencia o palabra (ej. Salmos, Juan 3:16, amor...)" autocomplete="off" />
+                placeholder="Palabra, tema (ej. matrimonio, miedo) o cita (ej. Juan 3 16)" autocomplete="off" />
               <button id="btn-clear-search" type="button" class="clear-input hidden"
                 aria-label="Limpiar búsqueda">✕</button>
             </div>
@@ -450,6 +472,7 @@
         <h3 id="modal-book-title">Cambiar Capítulo o Libro</h3>
         <button class="icon-btn close-modal" data-close="modal-book" type="button" aria-label="Cerrar">✕</button>
       </div>
+      <div id="book-picker-topics" class="book-picker-topics hidden"></div>
       <div class="segmented modal-mode-tabs" id="modal-book-tabs" role="tablist" aria-label="Elegir capítulo o libro">
         <button type="button" class="seg-btn active" data-book-tab="chapters">Capítulos</button>
         <button type="button" class="seg-btn" data-book-tab="books">Libros</button>
@@ -511,6 +534,13 @@
       </div>
       <div class="settings-body">
         <div class="setting-row">
+          <span>Modo de lectura</span>
+          <div class="segmented" id="reading-mode-group">
+            <button type="button" class="seg-btn active" data-reading-mode="easy">Fácil</button>
+            <button type="button" class="seg-btn" data-reading-mode="study">Estudio</button>
+          </div>
+        </div>
+        <div class="setting-row">
           <span>Tema</span>
           <div class="theme-pills">
             <button type="button" class="theme-dot" data-theme-choice="dark">Azul Noche</button>
@@ -567,9 +597,9 @@
     </div>
   </div>
 
-  <!-- MODAL: VERSE ACTIONS -->
+  <!-- MODAL: VERSE ACTIONS (Contextual Bottom Sheet) -->
   <div id="modal-verse" class="modal-backdrop hidden" role="dialog" aria-modal="true"
-    aria-label="Acciones del versículo">
+    aria-label="Detalles del versículo">
     <div class="modal-sheet modal-sheet-sm">
       <div class="modal-handle"></div>
       <div class="modal-header">
@@ -577,15 +607,33 @@
         <button class="icon-btn close-modal" data-close="modal-verse" type="button" aria-label="Cerrar">✕</button>
       </div>
       <div id="verse-action-preview" class="verse-action-preview"></div>
-      <button id="btn-verse-interlinear" type="button" class="action-tile-featured">
-        <span>📖 Estudio Interlineal &amp; Strong (BLB)</span>
-        <span class="badge badge-accent">Hebreo / Griego</span>
-      </button>
-      <div class="verse-actions-grid">
-        <button id="btn-verse-copy" type="button" class="action-tile">📋 Copiar</button>
-        <button id="btn-verse-copy-both" type="button" class="action-tile hidden">⚖️ Copiar ambas</button>
-        <button id="btn-verse-share" type="button" class="action-tile">📤 Compartir</button>
-        <button id="btn-verse-bookmark" type="button" class="action-tile">🔖 Guardar</button>
+
+      <div class="segmented modal-mode-tabs" id="verse-sheet-tabs" role="tablist" aria-label="Ayudas del versículo">
+        <button type="button" class="seg-btn active" data-verse-tab="simple">En simple</button>
+        <button type="button" class="seg-btn" data-verse-tab="keywords">Palabras clave</button>
+        <button type="button" class="seg-btn" data-verse-tab="study">Estudio</button>
+      </div>
+
+      <div id="verse-tab-simple" class="verse-tab-panel">
+        <div id="verse-simple-body" class="verse-simple-box"></div>
+        <div class="verse-actions-grid">
+          <button id="btn-verse-copy" type="button" class="action-tile">📋 Copiar</button>
+          <button id="btn-verse-share" type="button" class="action-tile">📤 Compartir</button>
+          <button id="btn-verse-bookmark" type="button" class="action-tile">🔖 Guardar</button>
+        </div>
+      </div>
+
+      <div id="verse-tab-keywords" class="verse-tab-panel hidden">
+        <div id="verse-keywords-body" class="verse-keywords-list"></div>
+      </div>
+
+      <div id="verse-tab-study" class="verse-tab-panel hidden">
+        <div id="verse-study-refs" class="verse-study-refs"></div>
+        <button id="btn-verse-interlinear" type="button" class="action-tile-featured">
+          <span>📖 Estudio Interlineal &amp; Strong (BLB)</span>
+          <span class="badge badge-accent">Hebreo / Griego</span>
+        </button>
+        <button id="btn-verse-copy-both" type="button" class="action-tile hidden" style="margin-top:8px;width:100%">⚖️ Copiar ambas versiones</button>
       </div>
     </div>
   </div>

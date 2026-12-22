@@ -50,6 +50,7 @@ const defaultPrefs = {
   theme: 'dark',
   font: 'serif',
   fontSize: 18,
+  readingMode: 'easy',
   showVerseNums: true,
   showTranslit: true,
   showStrongsInline: true,
@@ -77,6 +78,7 @@ const state = {
   selectedVerseAction: null,
   deferredInstallPrompt: null,
   downloadingSet: new Set(),
+  beginnerData: null,
   // Strong's & Interlinear state
   interlinearContext: null,
   interlinearBundle: null,
@@ -154,8 +156,11 @@ function pushRecentStrong(id) {
 function cacheDom() {
   const ids = [
     'btn-book-picker', 'current-ref-label', 'btn-version-a', 'label-version-a',
-    'btn-version-b', 'label-version-b', 'btn-compare-toggle', 'btn-settings',
+    'btn-version-b', 'label-version-b', 'btn-reading-mode', 'label-reading-mode',
+    'btn-compare-toggle', 'btn-settings',
     'status-banner', 'main-scroll', 'chapter-testament-badge', 'chapter-title',
+    'chapter-summary-box', 'chapter-summary-text',
+    'home-topics-section', 'home-topics-grid',
     'compare-layout-controls', 'btn-layout-stacked', 'btn-layout-parallel',
     'btn-toggle-translit', 'btn-toggle-strongs',
     'reader-container', 'btn-prev-chapter', 'btn-next-chapter', 'chapter-source-tag',
@@ -172,12 +177,13 @@ function cacheDom() {
     'prog-fill-os', 'btn-dl-os', 'input-import-strongs', 'btn-clear-strongs',
     'btn-pwa-install', 'btn-load-catalog', 'versions-manager-list',
     'input-import-json', 'bookmarks-list',
-    'modal-book', 'modal-book-title', 'modal-book-tabs', 'book-step', 'chapter-step', 'book-filter-input',
+    'modal-book', 'modal-book-title', 'modal-book-tabs', 'book-picker-topics', 'book-step', 'chapter-step', 'book-filter-input',
     'book-testament-tabs', 'books-grid', 'btn-back-to-books', 'selected-book-name',
     'chapters-grid', 'modal-version', 'modal-version-title', 'version-filter-input',
     'modal-version-lang-tabs', 'version-picker-list', 'modal-settings', 'font-size-label', 'btn-font-dec',
     'btn-font-inc', 'toggle-verse-nums', 'toggle-strongs-inline', 'toggle-translit',
-    'modal-verse', 'verse-action-ref', 'verse-action-preview', 'btn-verse-interlinear',
+    'modal-verse', 'verse-action-ref', 'verse-action-preview', 'verse-sheet-tabs',
+    'verse-simple-body', 'verse-keywords-body', 'verse-study-refs', 'btn-verse-interlinear',
     'btn-verse-copy', 'btn-verse-copy-both', 'btn-verse-share', 'btn-verse-bookmark',
     'modal-interlinear', 'btn-interlinear-prev', 'interlinear-ref-title', 'btn-interlinear-next',
     'interlinear-view-tabs', 'interlinear-body',
@@ -212,6 +218,7 @@ function applyAppearance() {
     theme,
     font,
     fontSize,
+    readingMode = 'easy',
     showVerseNums,
     showTranslit,
     showStrongsInline,
@@ -220,9 +227,24 @@ function applyAppearance() {
     compareLayout,
     interlinearMode
   } = state.prefs;
+  const isEasy = readingMode === 'easy';
   document.documentElement.setAttribute('data-theme', theme);
   document.documentElement.setAttribute('data-font', font);
+  document.documentElement.setAttribute('data-mode', readingMode);
   document.documentElement.style.setProperty('--reader-size', `${fontSize}px`);
+
+  if (el['label-reading-mode']) {
+    el['label-reading-mode'].textContent = isEasy ? 'Fácil' : 'Estudio';
+  }
+  if (el['btn-reading-mode']) {
+    el['btn-reading-mode'].classList.toggle('is-study', !isEasy);
+  }
+  document.querySelectorAll('[data-reading-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.readingMode === readingMode);
+  });
+  if (el['home-topics-section']) {
+    el['home-topics-section'].classList.toggle('hidden', !isEasy);
+  }
 
   const themeColors = {
     light: '#1d4ed8',
@@ -255,8 +277,9 @@ function applyAppearance() {
   }
 
   el['btn-compare-toggle'].setAttribute('aria-pressed', String(compareMode));
-  el['btn-version-b'].classList.toggle('hidden', !compareMode);
-  el['compare-layout-controls'].classList.toggle('hidden', !compareMode);
+  el['btn-compare-toggle'].classList.toggle('hidden', isEasy);
+  el['btn-version-b'].classList.toggle('hidden', !compareMode || isEasy);
+  el['compare-layout-controls'].classList.toggle('hidden', !compareMode || isEasy);
   el['btn-layout-stacked'].classList.toggle('active', compareLayout === 'stacked');
   el['btn-layout-parallel'].classList.toggle('active', compareLayout === 'parallel');
 }
@@ -552,25 +575,43 @@ async function loadCurrentChapter() {
   }
 }
 
+function renderChapterSummary(book, chapter) {
+  const box = el['chapter-summary-box'];
+  const txt = el['chapter-summary-text'];
+  if (!box || !txt) return;
+  const isEasy = (state.prefs.readingMode || 'easy') === 'easy';
+  const summary = state.beginnerData?.chapterSummaries?.[`${book}:${chapter}`] || '';
+  if (!isEasy || !summary) {
+    box.classList.add('hidden');
+    txt.textContent = '';
+    return;
+  }
+  txt.textContent = summary;
+  box.classList.remove('hidden');
+}
+
 function renderChapterVerses() {
-  const { book, chapter, versionA, versionB, compareMode, compareLayout } = state.prefs;
+  const { book, chapter, versionA, versionB, compareLayout, readingMode = 'easy' } = state.prefs;
+  const isEasy = readingMode === 'easy';
+  const compareMode = !isEasy && state.prefs.compareMode;
   const container = el['reader-container'];
   container.innerHTML = '';
+  renderChapterSummary(book, chapter);
 
   const hasAnyOrig =
     state.activeChapterA.some((v) => hasHebrew(v.text) || hasGreek(v.text)) ||
     (compareMode && state.activeChapterB.some((v) => hasHebrew(v.text) || hasGreek(v.text)));
-  el['btn-toggle-translit'].classList.toggle('hidden', !hasAnyOrig);
+  el['btn-toggle-translit'].classList.toggle('hidden', isEasy || !hasAnyOrig);
 
   const hasAnyStrongs =
     state.activeChapterA.some((v) => hasStrongTags(v.text)) ||
     (compareMode && state.activeChapterB.some((v) => hasStrongTags(v.text)));
-  el['btn-toggle-strongs'].classList.toggle('hidden', !hasAnyStrongs);
+  el['btn-toggle-strongs'].classList.toggle('hidden', isEasy || !hasAnyStrongs);
 
   if (!state.activeChapterA.length) return;
 
   const frag = document.createDocumentFragment();
-  const useInlineStrongs = state.prefs.showStrongsInline;
+  const useInlineStrongs = !isEasy && state.prefs.showStrongsInline;
 
   if (!compareMode) {
     for (const v of state.activeChapterA) {
@@ -769,6 +810,53 @@ function getDailyVerse() {
   return DAILY_VERSES[dayIndex % DAILY_VERSES.length];
 }
 
+async function loadBeginnerData() {
+  if (state.beginnerData) return state.beginnerData;
+  try {
+    const res = await fetch('./data/beginner-content.json');
+    if (res.ok) {
+      state.beginnerData = await res.json();
+    }
+  } catch {
+    state.beginnerData = null;
+  }
+  return state.beginnerData;
+}
+
+function renderTopicCardsInto(container, { onPick, compact = false } = {}) {
+  if (!container) return;
+  container.innerHTML = '';
+  const topics = state.beginnerData?.topics || [];
+  if (!topics.length) return;
+
+  for (const topic of topics) {
+    const card = document.createElement('div');
+    card.className = `topic-card${compact ? ' compact' : ''}`;
+
+    const head = document.createElement('div');
+    head.className = 'topic-card-head';
+    head.innerHTML = `<span class="topic-icon" aria-hidden="true">${escapeHtml(topic.icon || '📖')}</span><div><div class="topic-title">${escapeHtml(topic.title)}</div><div class="topic-sub">${escapeHtml(topic.subtitle || '')}</div></div>`;
+    card.appendChild(head);
+
+    const pills = document.createElement('div');
+    pills.className = 'topic-passages';
+    for (const p of topic.passages || []) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'topic-passage-btn';
+      btn.title = p.desc || p.label;
+      btn.textContent = p.label;
+      btn.addEventListener('click', () => {
+        if (onPick) onPick(p);
+        else goToLocation(p.book, p.chapter, p.verse || null);
+      });
+      pills.appendChild(btn);
+    }
+    card.appendChild(pills);
+    container.appendChild(card);
+  }
+}
+
 async function renderHomeView() {
   const dateEl = document.getElementById('home-date-label');
   if (dateEl) {
@@ -783,8 +871,10 @@ async function renderHomeView() {
   const bookObj = getBookById(state.prefs.book);
   const continueEl = document.getElementById('home-continue-label');
   if (continueEl && bookObj) {
-    continueEl.textContent = `${bookObj.name} ${state.prefs.chapter} · ${state.prefs.versionA}`;
+    continueEl.textContent = `${bookObj.nameEs} ${state.prefs.chapter} · ${state.prefs.versionA}`;
   }
+
+  renderTopicCardsInto(el['home-topics-grid']);
 
   const dv = getDailyVerse();
   const textEl = document.getElementById('daily-verse-text');
@@ -861,6 +951,19 @@ function switchBookPickerTab(tab, bookObj = null) {
 function openBookPicker() {
   state.bookPickerPreviewBookId = state.prefs.book;
   el['book-filter-input'].value = '';
+  const isEasy = (state.prefs.readingMode || 'easy') === 'easy';
+  if (el['book-picker-topics']) {
+    el['book-picker-topics'].classList.toggle('hidden', !isEasy);
+    if (isEasy) {
+      renderTopicCardsInto(el['book-picker-topics'], {
+        compact: true,
+        onPick: (p) => {
+          closeModal('modal-book');
+          goToLocation(p.book, p.chapter, p.verse || null);
+        }
+      });
+    }
+  }
   openModal('modal-book');
   switchBookPickerTab('chapters', getBookById(state.prefs.book));
 }
@@ -1080,7 +1183,80 @@ async function openVerseActionModal(verseNum) {
   const isSaved = state.bookmarks.has(key);
   el['btn-verse-bookmark'].textContent = isSaved ? '🗑️ Quitar guardado' : '🔖 Guardar';
 
+  // Populate 3 contextual tabs: En simple, Palabras clave, Estudio
+  const vKey = `${book}:${chapter}:${verseNum}`;
+  const note = state.beginnerData?.verseNotes?.[vKey];
+  const chapSummary = state.beginnerData?.chapterSummaries?.[`${book}:${chapter}`];
+
+  if (el['verse-simple-body']) {
+    if (note?.simple) {
+      el['verse-simple-body'].innerHTML = `<p class="verse-simple-text">${escapeHtml(note.simple)}</p>`;
+    } else if (chapSummary) {
+      el['verse-simple-body'].innerHTML = `<p class="verse-simple-text muted">${escapeHtml(chapSummary)}</p>`;
+    } else {
+      el['verse-simple-body'].innerHTML = '<p class="verse-simple-text muted">Toca «Palabras clave» para ver términos explicados o «Estudio» para ir al análisis original.</p>';
+    }
+  }
+
+  if (el['verse-keywords-body']) {
+    const normPlain = normalizeText(plainA);
+    const glossary = state.beginnerData?.glossary || [];
+    const matched = glossary.filter((item) =>
+      (item.aliases || [item.term]).some((alias) => {
+        const normAlias = normalizeText(alias);
+        return new RegExp(`(^|[^a-z0-9])${normAlias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'i').test(normPlain);
+      })
+    );
+    el['verse-keywords-body'].innerHTML = '';
+    if (matched.length > 0) {
+      for (const item of matched) {
+        const div = document.createElement('div');
+        div.className = 'verse-keyword-item';
+        div.innerHTML = `<strong>${escapeHtml(item.term)}</strong><p>${escapeHtml(item.simple)}</p>`;
+        el['verse-keywords-body'].appendChild(div);
+      }
+    } else {
+      el['verse-keywords-body'].innerHTML = '<p class="muted small">Este versículo usa lenguaje directo. Si deseas profundizar, abre la pestaña «Estudio».</p>';
+    }
+  }
+
+  if (el['verse-study-refs']) {
+    el['verse-study-refs'].innerHTML = '';
+    if (note?.refs?.length) {
+      const lbl = document.createElement('div');
+      lbl.className = 'verse-refs-label';
+      lbl.textContent = 'Referencias relacionadas:';
+      const row = document.createElement('div');
+      row.className = 'verse-refs-row';
+      for (const refStr of note.refs) {
+        const parsed = parseDirectReference(refStr.split('-')[0]);
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip';
+        chip.textContent = refStr;
+        if (parsed) {
+          chip.addEventListener('click', () => {
+            closeModal('modal-verse');
+            goToLocation(parsed.book.id, parsed.chapter, parsed.verse);
+          });
+        }
+        row.appendChild(chip);
+      }
+      el['verse-study-refs'].append(lbl, row);
+    }
+  }
+
+  switchVerseSheetTab('simple');
   openModal('modal-verse');
+}
+
+function switchVerseSheetTab(tabName) {
+  el['verse-sheet-tabs']?.querySelectorAll('[data-verse-tab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.verseTab === tabName);
+  });
+  document.getElementById('verse-tab-simple')?.classList.toggle('hidden', tabName !== 'simple');
+  document.getElementById('verse-tab-keywords')?.classList.toggle('hidden', tabName !== 'keywords');
+  document.getElementById('verse-tab-study')?.classList.toggle('hidden', tabName !== 'study');
 }
 
 /* ---------- BLB INTERLINEAR STUDY MODAL ---------- */
@@ -1863,7 +2039,7 @@ function renderSearchVersionSelect() {
 }
 
 function parseDirectReference(query) {
-  const match = query.trim().match(/^([1-3]?\s?[a-zA-ZáéíóúÁÉÍÓÚñÑ]+)\s+(\d+)(?:[:.](\d+))?$/);
+  const match = query.trim().match(/^([1-3]?\s?[a-zA-ZáéíóúÁÉÍÓÚñÑ]+)\s+(\d+)(?:[:.\s]+(\d+))?$/);
   if (!match) return null;
   const bookTerm = normalizeText(match[1].replace(/\s+/g, ''));
   const chap = Number(match[2]);
@@ -1876,6 +2052,19 @@ function parseDirectReference(query) {
   });
   if (!found || chap < 1 || chap > found.chapters) return null;
   return { book: found, chapter: chap, verse };
+}
+
+function findBeginnerTopicMatches(query) {
+  const topics = state.beginnerData?.searchTopics || [];
+  if (!topics.length) return [];
+  const normQ = normalizeText(query);
+  const words = normQ.split(/\s+/).filter((w) => w.length >= 3);
+  if (!words.length) return [];
+
+  return topics.filter((t) => {
+    const haystack = normalizeText(`${t.title} ${(t.keywords || []).join(' ')}`);
+    return words.some((w) => haystack.includes(w));
+  });
 }
 
 function buildHighlightedSnippet(text, query) {
@@ -1923,6 +2112,28 @@ async function handleSearchSubmit(event) {
       goToLocation(directRef.book.id, directRef.chapter, directRef.verse);
     });
     el['search-results'].appendChild(jumpCard);
+  }
+
+  const topicMatches = findBeginnerTopicMatches(query);
+  for (const topic of topicMatches) {
+    const groupCard = document.createElement('div');
+    groupCard.className = 'search-result-card search-topic-card';
+    const head = document.createElement('div');
+    head.className = 'search-result-ref';
+    head.textContent = `💡 Tema sugerido: ${topic.title}`;
+    groupCard.appendChild(head);
+
+    for (const r of topic.refs || []) {
+      const itemBtn = document.createElement('button');
+      itemBtn.type = 'button';
+      itemBtn.className = 'search-topic-ref-btn';
+      itemBtn.innerHTML = `<strong>${escapeHtml(r.ref)}</strong> — <span>${escapeHtml(r.preview || '')}</span>`;
+      itemBtn.addEventListener('click', () => {
+        goToLocation(r.book, r.chapter, r.verse);
+      });
+      groupCard.appendChild(itemBtn);
+    }
+    el['search-results'].appendChild(groupCard);
   }
 
   try {
@@ -2222,6 +2433,7 @@ function bindEvents() {
   });
 
   // Home / Portada quick actions
+  document.getElementById('btn-home-continue')?.addEventListener('click', () => switchView('read'));
   document.getElementById('btn-home-bible')?.addEventListener('click', () => switchView('read'));
   document.getElementById('btn-home-lexicon')?.addEventListener('click', () => switchView('lexicon'));
   document.getElementById('btn-home-search')?.addEventListener('click', () => switchView('search'));
@@ -2243,6 +2455,24 @@ function bindEvents() {
     loadCurrentChapter();
   });
   el['btn-settings'].addEventListener('click', () => openModal('modal-settings'));
+  el['btn-reading-mode']?.addEventListener('click', () => {
+    state.prefs.readingMode = (state.prefs.readingMode || 'easy') === 'easy' ? 'study' : 'easy';
+    savePrefs();
+    applyAppearance();
+    renderChapterVerses();
+    showToast(state.prefs.readingMode === 'easy' ? 'Modo Fácil activado' : 'Modo Estudio activado');
+  });
+  document.querySelectorAll('[data-reading-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.prefs.readingMode = btn.dataset.readingMode;
+      savePrefs();
+      applyAppearance();
+      renderChapterVerses();
+    });
+  });
+  el['verse-sheet-tabs']?.querySelectorAll('[data-verse-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchVerseSheetTab(btn.dataset.verseTab));
+  });
 
   // Compare layout & toggles
   el['btn-layout-stacked'].addEventListener('click', () => {
@@ -2810,6 +3040,7 @@ async function init() {
   applyAppearance();
   updateNetworkBanner();
   bindEvents();
+  await loadBeginnerData();
   await refreshOfflineAndBookmarks();
   renderHomeView();
   await loadCurrentChapter();

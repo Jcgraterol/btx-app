@@ -1,0 +1,294 @@
+{
+  "topics": [
+    {
+      "id": "start-here",
+      "title": "Empezar aquí",
+      "subtitle": "Los primeros pasos para conocer la Biblia",
+      "icon": "🌱",
+      "passages": [
+        { "book": 43, "chapter": 3, "verse": 16, "label": "Juan 3", "desc": "El gran amor de Dios por el mundo" },
+        { "book": 19, "chapter": 23, "verse": 1, "label": "Salmos 23", "desc": "Dios cuida de ti como un buen pastor" },
+        { "book": 1, "chapter": 1, "verse": 1, "label": "Génesis 1", "desc": "Cómo creó Dios el cielo y la tierra" },
+        { "book": 40, "chapter": 5, "verse": 1, "label": "Mateo 5", "desc": "Las enseñanzas de Jesús sobre la felicidad" }
+      ]
+    },
+    {
+      "id": "key-stories",
+      "title": "Historias clave",
+      "subtitle": "Relatos famosos fáciles de recordar",
+      "icon": "📖",
+      "passages": [
+        { "book": 1, "chapter": 1, "verse": 1, "label": "Génesis 1", "desc": "La creación del mundo" },
+        { "book": 9, "chapter": 17, "verse": 1, "label": "1 Samuel 17", "desc": "David y Goliat" },
+        { "book": 27, "chapter": 6, "verse": 1, "label": "Daniel 6", "desc": "Daniel en el foso de los leones" },
+        { "book": 42, "chapter": 15, "verse": 11, "label": "Lucas 15", "desc": "El hijo pródigo y el padre que perdona" }
+      ]
+    },
+    {
+      "id": "promises",
+      "title": "Promesas",
+      "subtitle": "Palabras de ánimo y esperanza diaria",
+      "icon": "✨",
+      "passages": [
+        { "book": 50, "chapter": 4, "verse": 13, "label": "Filipenses 4", "desc": "Fuerza y paz en todo momento" },
+        { "book": 45, "chapter": 8, "verse": 28, "label": "Romanos 8", "desc": "Nada nos separa del amor de Dios" },
+        { "book": 20, "chapter": 3, "verse": 5, "label": "Proverbios 3", "desc": "Confía en Dios en cada decisión" },
+        { "book": 19, "chapter": 91, "verse": 1, "label": "Salmos 91", "desc": "Protección y refugio seguro" }
+      ]
+    },
+    {
+      "id": "when-afraid",
+      "title": "Cuando tengo miedo",
+      "subtitle": "Versículos para sentir calma y valentía",
+      "icon": "🕊️",
+      "passages": [
+        { "book": 23, "chapter": 41, "verse": 10, "label": "Isaías 41", "desc": "No temas, yo estoy contigo" },
+        { "book": 6, "chapter": 1, "verse": 9, "label": "Josué 1", "desc": "Sé fuerte y valiente" },
+        { "book": 19, "chapter": 46, "verse": 1, "label": "Salmos 46", "desc": "Dios es nuestro refugio pronto" },
+        { "book": 40, "chapter": 11, "verse": 28, "label": "Mateo 11", "desc": "Descanso para los que están cansados" }
+      ]
+    }
+  ],
+  "chapterSummaries": {
+    "1:1": "Cuenta cómo Dios creó el universo, la luz, la tierra, los animales y a los primeros seres humanos.",
+    "1:2": "Describe el cuidado de Dios por la humanidad y el inicio de la familia y el matrimonio.",
+    "6:1": "Dios anima a Josué antes de una gran tarea, prometiéndole que nunca lo dejará solo.",
+    "9:17": "Narra la historia de David, un joven pastor que confió en Dios para vencer al gigante Goliat.",
+    "19:23": "Un poema famoso que compara a Dios con un pastor que cuida, guía y protege a sus ovejas.",
+    "19:46": "Recuerda que Dios es un refugio seguro incluso cuando todo alrededor parece cambiar.",
+    "19:91": "Habla de la protección de Dios para quienes confían en Él en tiempos difíciles.",
+    "19:119": "Un canto largo que celebra lo valiosa que es la Palabra de Dios como guía para la vida.",
+    "20:3": "Consejos prácticos para tomar buenas decisiones y confiar en Dios más que en uno mismo.",
+    "21:4": "Reflexiona sobre el valor de la amistad, el trabajo en equipo y apoyarse mutuamente.",
+    "23:41": "Palabras de consuelo donde Dios promete sostener y dar fuerzas a su pueblo.",
+    "27:6": "Cuenta cómo Daniel siguió fiel a Dios y fue protegido milagrosamente en el foso de los leones.",
+    "40:5": "El famoso Sermón del Monte, donde Jesús enseña sobre la verdadera felicidad, el perdón y el amor.",
+    "40:11": "Jesús invita a quienes están cansados o preocupados a encontrar descanso en Él.",
+    "42:15": "Jesús cuenta tres historias sobre el gozo de Dios cuando alguien perdido vuelve a casa.",
+    "43:3": "Una conversación nocturna donde Jesús explica el nuevo comienzo que Dios ofrece por amor.",
+    "45:8": "Asegura que quienes aman a Dios tienen esperanza y que nada podrá separarlos de su amor.",
+    "46:13": "Un capítulo muy conocido sobre el amor verdadero: paciente, bondadoso y duradero.",
+    "50:4": "Pablo anima a vivir con alegría, dejar las preocupaciones en oración y confiar en la fuerza de Dios."
+  },
+  "verseNotes": {
+    "1:1:1": {
+      "simple": "Todo lo que existe tuvo un comienzo y fue creado con propósito por Dios.",
+      "refs": ["Juan 1:1-3", "Hebreos 11:3"]
+    },
+    "1:2:24": {
+      "simple": "Explica el diseño del matrimonio: dos personas que forman un nuevo hogar unido y comprometido.",
+      "refs": ["Mateo 19:5", "Efesios 5:31"]
+    },
+    "6:1:9": {
+      "simple": "Ser valiente no significa no sentir miedo, sino avanzar sabiendo que Dios va contigo.",
+      "refs": ["Isaías 41:10", "Salmos 27:1"]
+    },
+    "19:23:1": {
+      "simple": "Así como un pastor cuida que a sus ovejas no les falte alimento ni seguridad, Dios cuida de ti.",
+      "refs": ["Juan 10:11", "Salmos 100:3"]
+    },
+    "19:46:1": {
+      "simple": "Cuando llegan problemas inesperados, Dios está cerca para darnos refugio y fuerzas.",
+      "refs": ["Salmos 91:2", "Proverbios 18:10"]
+    },
+    "19:119:105": {
+      "simple": "Leer la Biblia es como llevar una linterna en la oscuridad: te ayuda a ver por dónde caminar.",
+      "refs": ["Proverbios 6:23", "Juan 8:12"]
+    },
+    "20:3:5": {
+      "simple": "Antes de decidir algo importante, confía en Dios y no dependas solo de tus propias ideas.",
+      "refs": ["Salmos 37:5", "Santiago 1:5"]
+    },
+    "21:4:9": {
+      "simple": "Dos personas juntas logran más y se ayudan cuando una cae; el apoyo mutuo vale mucho.",
+      "refs": ["Proverbios 17:17", "Gálatas 6:2"]
+    },
+    "23:41:10": {
+      "simple": "Dios promete acompañarte, quitarte el miedo y sostenerte cuando te sientas sin fuerzas.",
+      "refs": ["Josué 1:9", "Filipenses 4:13"]
+    },
+    "40:11:28": {
+      "simple": "Jesús ofrece paz y descanso a quienes se sienten agotados por las cargas de la vida.",
+      "refs": ["Salmos 55:22", "1 Pedro 5:7"]
+    },
+    "43:3:16": {
+      "simple": "Resume el mensaje central de la Biblia: Dios ama tanto a las personas que envió a Jesús para darnos vida eterna.",
+      "refs": ["Romanos 5:8", "1 Juan 4:9"]
+    },
+    "45:8:28": {
+      "simple": "Incluso de situaciones difíciles, Dios puede sacar algo bueno para quienes lo aman.",
+      "refs": ["Génesis 50:20", "Jeremías 29:11"]
+    },
+    "50:4:6": {
+      "simple": "En lugar de quedarte preocupado, cuéntale a Dios lo que necesitas y agradécele por escucharte.",
+      "refs": ["1 Pedro 5:7", "Mateo 6:25-34"]
+    },
+    "50:4:13": {
+      "simple": "No significa que podamos hacer cualquier cosa por capricho, sino que Cristo nos da fuerzas para resistir en las buenas y en las malas.",
+      "refs": ["2 Corintios 12:9", "Isaías 40:29"]
+    }
+  },
+  "glossary": [
+    {
+      "term": "Gracia",
+      "aliases": ["gracia"],
+      "simple": "Un regalo bueno que Dios da por amor, aunque no hayamos hecho nada para merecerlo."
+    },
+    {
+      "term": "Misericordia",
+      "aliases": ["misericordia", "compasión", "piadoso"],
+      "simple": "Amor tierno que perdona y ayuda a quien está pasando por una necesidad o error."
+    },
+    {
+      "term": "Fe",
+      "aliases": ["fe", "creer", "cree", "confía", "confianza"],
+      "simple": "Confiar plenamente en Dios y en sus promesas, aunque todavía no veamos el resultado."
+    },
+    {
+      "term": "Pacto",
+      "aliases": ["pacto", "alianza"],
+      "simple": "Una promesa o acuerdo muy serio y duradero entre Dios y las personas."
+    },
+    {
+      "term": "Justicia",
+      "aliases": ["justicia", "justo", "justos"],
+      "simple": "Hacer lo correcto y vivir en una relación recta y honesta con Dios y con los demás."
+    },
+    {
+      "term": "Pecado",
+      "aliases": ["pecado", "pecados", "pecador", "iniquidad", "transgresión"],
+      "simple": "Fallar o alejarse del camino bueno que Dios propone; hacer lo que daña a Dios, a otros o a uno mismo."
+    },
+    {
+      "term": "Salvación",
+      "aliases": ["salvación", "salvo", "salvar", "salva"],
+      "simple": "Ser rescatado del mal y recibir una vida nueva y eterna junto a Dios."
+    },
+    {
+      "term": "Gloria",
+      "aliases": ["gloria", "glorioso"],
+      "simple": "La grandeza, belleza y presencia brillante de Dios."
+    },
+    {
+      "term": "Espíritu",
+      "aliases": ["espíritu"],
+      "simple": "La presencia invisible y viva de Dios que da vida, guía y consuela."
+    },
+    {
+      "term": "Alabanza",
+      "aliases": ["alabanza", "alabar", "alabad", "aleluya"],
+      "simple": "Expresar gratitud, admiración y alegría por lo bueno que es Dios."
+    },
+    {
+      "term": "Arrepentimiento",
+      "aliases": ["arrepentimiento", "arrepentirse", "arrepentíos", "convertíos"],
+      "simple": "Reconocer un error, cambiar de actitud y volver al camino correcto."
+    },
+    {
+      "term": "Unigénito",
+      "aliases": ["unigénito"],
+      "simple": "Hijo único y especial, sin igual."
+    },
+    {
+      "term": "Abismo",
+      "aliases": ["abismo"],
+      "simple": "Profundidad inmensa del mar o lugar muy hondo."
+    },
+    {
+      "term": "Afán / Afanosos",
+      "aliases": ["afanosos", "afán", "afanes"],
+      "simple": "Preocupación excesiva o ansiedad por el futuro."
+    },
+    {
+      "term": "Súplica",
+      "aliases": ["súplica", "súplicas", "ruego", "ruegos"],
+      "simple": "Pedirle ayuda a Dios con humildad y sinceridad."
+    },
+    {
+      "term": "Amén",
+      "aliases": ["amén"],
+      "simple": "Palabra que significa «así sea» o «estoy totalmente de acuerdo»."
+    }
+  ],
+  "searchTopics": [
+    {
+      "keywords": ["matrimonio", "esposo", "esposa", "casamiento", "boda", "pareja"],
+      "title": "Matrimonio y vida en pareja",
+      "refs": [
+        { "book": 1, "chapter": 2, "verse": 24, "ref": "Génesis 2:24", "preview": "Por tanto, dejará el hombre a su padre y a su madre, y se unirá a su mujer..." },
+        { "book": 21, "chapter": 4, "verse": 9, "ref": "Eclesiastés 4:9-12", "preview": "Mejores son dos que uno; porque tienen mejor paga de su trabajo..." },
+        { "book": 49, "chapter": 5, "verse": 25, "ref": "Efesios 5:25", "preview": "Maridos, amad a vuestras mujeres, así como Cristo amó a la iglesia..." }
+      ]
+    },
+    {
+      "keywords": ["miedo", "temor", "ansiedad", "preocupacion", "nervios", "angustia"],
+      "title": "Cuando sientes miedo o ansiedad",
+      "refs": [
+        { "book": 23, "chapter": 41, "verse": 10, "ref": "Isaías 41:10", "preview": "No temas, porque yo estoy contigo; no desmayes, porque yo soy tu Dios..." },
+        { "book": 50, "chapter": 4, "verse": 6, "ref": "Filipenses 4:6-7", "preview": "Por nada estéis afanosos, sino sean conocidas vuestras peticiones delante de Dios..." },
+        { "book": 19, "chapter": 23, "verse": 4, "ref": "Salmos 23:4", "preview": "Aunque ande en valle de sombra de muerte, no temeré mal alguno..." }
+      ]
+    },
+    {
+      "keywords": ["amor", "amar", "caridad", "amistad", "amigo"],
+      "title": "Amor y amistad",
+      "refs": [
+        { "book": 46, "chapter": 13, "verse": 4, "ref": "1 Corintios 13:4-7", "preview": "El amor es sufrido, es benigno; el amor no tiene envidia..." },
+        { "book": 43, "chapter": 3, "verse": 16, "ref": "Juan 3:16", "preview": "Porque de tal manera amó Dios al mundo, que ha dado a su Hijo unigénito..." },
+        { "book": 20, "chapter": 17, "verse": 17, "ref": "Proverbios 17:17", "preview": "En todo tiempo ama el amigo, y es como un hermano en tiempo de angustia." }
+      ]
+    },
+    {
+      "keywords": ["fuerza", "fortaleza", "cansado", "debil", "animo", "valentia"],
+      "title": "Fuerza y ánimo",
+      "refs": [
+        { "book": 50, "chapter": 4, "verse": 13, "ref": "Filipenses 4:13", "preview": "Todo lo puedo en Cristo que me fortalece." },
+        { "book": 6, "chapter": 1, "verse": 9, "ref": "Josué 1:9", "preview": "Mira que te mando que te esfuerces y seas valiente; no temas ni desmayes..." },
+        { "book": 40, "chapter": 11, "verse": 28, "ref": "Mateo 11:28", "preview": "Venid a mí todos los que estáis trabajados y cargados, y yo os haré descansar." }
+      ]
+    },
+    {
+      "keywords": ["perdon", "perdonar", "culpa", "arrepentimiento", "error"],
+      "title": "Perdón y segundas oportunidades",
+      "refs": [
+        { "book": 62, "chapter": 1, "verse": 9, "ref": "1 Juan 1:9", "preview": "Si confesamos nuestros pecados, él es fiel y justo para perdonar nuestros pecados..." },
+        { "book": 42, "chapter": 15, "verse": 20, "ref": "Lucas 15:20", "preview": "Y cuando aún estaba lejos, lo vio su padre, y fue movido a misericordia..." },
+        { "book": 49, "chapter": 4, "verse": 32, "ref": "Efesios 4:32", "preview": "Antes sed benignos unos con otros, misericordiosos, perdonándoos unos a otros..." }
+      ]
+    },
+    {
+      "keywords": ["sabiduria", "decision", "consejo", "guia", "camino"],
+      "title": "Sabiduría y decisiones",
+      "refs": [
+        { "book": 20, "chapter": 3, "verse": 5, "ref": "Proverbios 3:5-6", "preview": "Fíate de Jehová de todo tu corazón, y no te apoyes en tu propia prudencia..." },
+        { "book": 59, "chapter": 1, "verse": 5, "ref": "Santiago 1:5", "preview": "Y si alguno de vosotros tiene falta de sabiduría, pídala a Dios..." },
+        { "book": 19, "chapter": 119, "verse": 105, "ref": "Salmos 119:105", "preview": "Lámpara es a mis pies tu palabra, y lumbrera a mi camino." }
+      ]
+    },
+    {
+      "keywords": ["oracion", "orar", "rezar", "pedir", "dios"],
+      "title": "Cómo orar y hablar con Dios",
+      "refs": [
+        { "book": 40, "chapter": 6, "verse": 9, "ref": "Mateo 6:9-13", "preview": "Vosotros, pues, oraréis así: Padre nuestro que estás en los cielos..." },
+        { "book": 50, "chapter": 4, "verse": 6, "ref": "Filipenses 4:6", "preview": "Por nada estéis afanosos, sino sean conocidas vuestras peticiones delante de Dios..." },
+        { "book": 24, "chapter": 33, "verse": 3, "ref": "Jeremías 33:3", "preview": "Clama a mí, y yo te responderé, y te enseñaré cosas grandes y ocultas..." }
+      ]
+    },
+    {
+      "keywords": ["creacion", "principio", "mundo", "origen", "tierra"],
+      "title": "La Creación",
+      "refs": [
+        { "book": 1, "chapter": 1, "verse": 1, "ref": "Génesis 1:1", "preview": "En el principio creó Dios los cielos y la tierra." },
+        { "book": 19, "chapter": 19, "verse": 1, "ref": "Salmos 19:1", "preview": "Los cielos cuentan la gloria de Dios, y el firmamento anuncia la obra de sus manos." }
+      ]
+    },
+    {
+      "keywords": ["david", "goliat", "gigante", "pastor"],
+      "title": "David y el buen pastor",
+      "refs": [
+        { "book": 9, "chapter": 17, "verse": 45, "ref": "1 Samuel 17:45", "preview": "Tú vienes a mí con espada y lanza... mas yo vengo a ti en el nombre de Jehová..." },
+        { "book": 19, "chapter": 23, "verse": 1, "ref": "Salmos 23:1", "preview": "Jehová es mi pastor; nada me faltará." }
+      ]
+    }
+  ]
+}
