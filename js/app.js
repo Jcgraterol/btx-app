@@ -277,9 +277,9 @@ function applyAppearance() {
   }
 
   el['btn-compare-toggle'].setAttribute('aria-pressed', String(compareMode));
-  el['btn-compare-toggle'].classList.toggle('hidden', isEasy);
-  el['btn-version-b'].classList.toggle('hidden', !compareMode || isEasy);
-  el['compare-layout-controls'].classList.toggle('hidden', !compareMode || isEasy);
+  el['btn-compare-toggle'].classList.remove('hidden');
+  el['btn-version-b'].classList.toggle('hidden', !compareMode);
+  el['compare-layout-controls'].classList.toggle('hidden', !compareMode);
   el['btn-layout-stacked'].classList.toggle('active', compareLayout === 'stacked');
   el['btn-layout-parallel'].classList.toggle('active', compareLayout === 'parallel');
 }
@@ -591,9 +591,8 @@ function renderChapterSummary(book, chapter) {
 }
 
 function renderChapterVerses() {
-  const { book, chapter, versionA, versionB, compareLayout, readingMode = 'easy' } = state.prefs;
+  const { book, chapter, versionA, versionB, compareMode, compareLayout, readingMode = 'easy' } = state.prefs;
   const isEasy = readingMode === 'easy';
-  const compareMode = !isEasy && state.prefs.compareMode;
   const container = el['reader-container'];
   container.innerHTML = '';
   renderChapterSummary(book, chapter);
