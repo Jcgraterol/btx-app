@@ -1,0 +1,119 @@
+{
+  "categories": ["Todas", "Inicio", "Oración", "Fe", "Familia", "Vida diaria"],
+  "teachings": [
+    {
+      "id": "empezar-a-leer",
+      "category": "Inicio",
+      "icon": "🌱",
+      "title": "Cómo empezar a leer la Biblia",
+      "readTime": "3 min",
+      "summary": "Un plan sencillo para disfrutar la lectura bíblica sin abrumarte.",
+      "verseRef": "Salmos 119:105",
+      "book": 19,
+      "chapter": 119,
+      "verse": 105,
+      "body": [
+        "No necesitas leer la Biblia de principio a fin en un solo mes ni entender cada palabra al instante. La Biblia es una biblioteca de 66 libros escrita para guiarte paso a paso.",
+        "Una buena forma de empezar es elegir un pasaje corto cada día —por ejemplo en el Evangelio de Juan o en los Salmos— y hacerte dos preguntas simples: ¿Qué me enseña sobre Dios? y ¿Cómo puedo aplicarlo hoy?",
+        "Si encuentras una palabra difícil, tócala en la lectura y abre la pestaña «Palabras clave». Lo más importante no es la cantidad que leas, sino la calma con la que escuchas."
+      ],
+      "reflection": "¿Qué momento tranquilo del día podrías reservar para leer solo 5 o 10 minutos?",
+      "prayerPrompt": "Señor, ayúdame a entender tu Palabra con un corazón abierto y humilde. Que sea luz para mis pasos hoy."
+    },
+    {
+      "id": "hablar-con-dios",
+      "category": "Oración",
+      "icon": "🙏",
+      "title": "Orar es conversar con un amigo",
+      "readTime": "3 min",
+      "summary": "No necesitas palabras complicadas para hablar con Dios.",
+      "verseRef": "Filipenses 4:6",
+      "book": 50,
+      "chapter": 4,
+      "verse": 6,
+      "body": [
+        "Muchas personas piensan que orar requiere frases largas o un lenguaje difícil. Sin embargo, Jesús enseñó que la oración es simplemente hablar con sinceridad con nuestro Padre.",
+        "Puedes empezar usando una estructura fácil de recordar: agradecer por algo bueno de hoy, contarle lo que te preocupa o te duele, pedir ayuda para ti y para otros, y terminar confiando en Él.",
+        "Escribir tus oraciones o devocionales te ayuda a ordenar tus pensamientos y, con el tiempo, ver cómo Dios ha respondido en tu vida."
+      ],
+      "reflection": "¿Por qué cosa concreta puedes darle gracias a Dios hoy?",
+      "prayerPrompt": "Padre, gracias por escucharme siempre. Hoy pongo en tus manos mis preocupaciones y te pido tu paz."
+    },
+    {
+      "id": "paz-en-la-tormenta",
+      "category": "Fe",
+      "icon": "🕊️",
+      "title": "Paz cuando siento miedo",
+      "readTime": "4 min",
+      "summary": "Cómo descansar en las promesas de Dios en medio de la incertidumbre.",
+      "verseRef": "Isaías 41:10",
+      "book": 23,
+      "chapter": 41,
+      "verse": 10,
+      "body": [
+        "Sentir miedo o ansiedad no te hace débil. Incluso grandes personajes de la Biblia, como David o Josué, tuvieron momentos de temor.",
+        "La diferencia está en dónde ponemos nuestra confianza. En Isaías 41:10, Dios no promete una vida sin problemas, pero sí promete tres cosas: su presencia («estoy contigo»), su consuelo («no desmayes») y su fuerza («te esfuerzo»).",
+        "Cuando un pensamiento de miedo aparezca, respira profundo y repite este versículo en voz baja como una oración."
+      ],
+      "reflection": "¿Qué situación actual te está quitando la paz y necesitas entregarle hoy a Dios?",
+      "prayerPrompt": "Dios mío, cuando sienta miedo recuérdame que estás conmigo. Dame valor y serenidad para dar el siguiente paso."
+    },
+    {
+      "id": "amor-y-matrimonio",
+      "category": "Familia",
+      "icon": "💛",
+      "title": "Unidad en el matrimonio y la familia",
+      "readTime": "4 min",
+      "summary": "Claves bíblicas para cuidarse, escucharse y caminar juntos.",
+      "verseRef": "Eclesiastés 4:12",
+      "book": 21,
+      "chapter": 4,
+      "verse": 12,
+      "body": [
+        "Eclesiastés 4 nos recuerda que no fuimos diseñados para caminar solos. Dos personas que se apoyan se levantan cuando una cae y se fortalecen ante las dificultades.",
+        "Cuando el versículo habla de un «cordón de tres dobleces», enseña que una pareja o familia es más firme cuando Dios está en el centro uniendo sus corazones.",
+        "En el día a día, el amor se construye con pequeños gestos: escuchar con paciencia, hablar con respeto, pedir perdón rápido y orar juntos."
+      ],
+      "reflection": "¿Qué gesto sencillo de amor o gratitud puedes tener hoy con tu pareja o tu familia?",
+      "prayerPrompt": "Señor, bendice nuestro hogar. Enséñanos a amarnos con paciencia, respeto y a mantenerte siempre en el centro."
+    },
+    {
+      "id": "fuerza-para-hoy",
+      "category": "Vida diaria",
+      "icon": "✨",
+      "title": "Fuerza para cada día",
+      "readTime": "3 min",
+      "summary": "Lo que realmente significa «Todo lo puedo en Cristo».",
+      "verseRef": "Filipenses 4:13",
+      "book": 50,
+      "chapter": 4,
+      "verse": 13,
+      "body": [
+        "Filipenses 4:13 es uno de los versículos más conocidos de la Biblia. El apóstol Pablo lo escribió estando preso, después de contar que había aprendido a vivir tanto en abundancia como en necesidad.",
+        "Esto significa que Cristo no es solo para cumplir metas grandes, sino para darnos firmeza, contentamiento y esperanza en cualquier circunstancia.",
+        "No tienes que resolver todo por tu cuenta: cada día trae la fuerza suficiente cuando dependes de Dios."
+      ],
+      "reflection": "¿En qué área de tu rutina diaria necesitas pedirle nuevas fuerzas a Dios?",
+      "prayerPrompt": "Cristo, hoy reconozco que te necesito. Fortaléceme para actuar con calma, gozo y perseverancia."
+    },
+    {
+      "id": "el-perdon",
+      "category": "Vida diaria",
+      "icon": "🤝",
+      "title": "Aprender a perdonar y soltar",
+      "readTime": "4 min",
+      "summary": "El perdón nos libera del rencor y nos ayuda a seguir adelante.",
+      "verseRef": "Efesios 4:32",
+      "book": 49,
+      "chapter": 4,
+      "verse": 32,
+      "body": [
+        "Perdonar no significa fingir que no pasó nada ni justificar el daño. Significa decidir no cargar el rencor en el corazón cada día.",
+        "La Biblia nos invita a ser bondadosos y perdonar así como Dios también nos ha perdonado. Muchas veces el perdón es un proceso que empieza con una oración honesta.",
+        "Soltar la ofensa te devuelve la paz y abre espacio para relaciones más sanas."
+      ],
+      "reflection": "¿Hay alguna persona —o incluso tú mismo— a quien necesites entregar en oración para empezar a perdonar?",
+      "prayerPrompt": "Señor, tú conoces mi corazón. Ayúdame a soltar el rencor y dame tu paz para poder perdonar."
+    }
+  ]
+}

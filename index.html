@@ -152,6 +152,27 @@
               <span class="home-action-title">Biblioteca</span>
               <span class="home-action-sub">Versiones y notas</span>
             </button>
+
+            <button id="btn-home-teachings" class="home-action-card" type="button">
+              <span class="home-action-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.5 5.5 21l2-7.5L2 9h7z" />
+                </svg>
+              </span>
+              <span class="home-action-title">Enseñanzas</span>
+              <span class="home-action-sub">Lecturas guiadas y fe</span>
+            </button>
+
+            <button id="btn-home-prayers" class="home-action-card" type="button">
+              <span class="home-action-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </span>
+              <span class="home-action-title">Oraciones</span>
+              <span class="home-action-sub">Crea tus devocionales</span>
+            </button>
           </div>
         </div>
       </section>
@@ -425,6 +446,89 @@
           </div>
         </div>
       </section>
+
+      <!-- VIEW 5: TEACHINGS (ENSEÑANZAS) -->
+      <section id="view-teachings" class="view" aria-label="Enseñanzas bíblicas">
+        <div class="section-panel">
+          <div class="subview-header">
+            <button id="btn-teachings-back-home" class="btn-outline-sm" type="button">← Portada</button>
+            <h2 class="section-heading" style="margin:0">Enseñanzas</h2>
+          </div>
+          <p class="muted small" style="margin:0 0 12px">Lecturas breves y sencillas para entender la Biblia y aplicarla cada día.</p>
+          <div id="teachings-category-tabs" class="version-filter-row compact"></div>
+          <div id="teachings-list" class="teachings-list"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: PRAYERS & DEVOTIONALS (ORACIONES Y DEVOCIONALES) -->
+      <section id="view-prayers" class="view" aria-label="Oraciones y devocionales">
+        <div class="section-panel">
+          <div class="subview-header">
+            <button id="btn-prayers-back-home" class="btn-outline-sm" type="button">← Portada</button>
+            <h2 class="section-heading" style="margin:0">Oraciones y Devocionales</h2>
+          </div>
+          <div class="segmented modal-mode-tabs" id="prayers-view-tabs" role="tablist" aria-label="Secciones de oración">
+            <button type="button" class="seg-btn active" data-prayer-tab="list">Mis escritos</button>
+            <button type="button" class="seg-btn" data-prayer-tab="create">Crear oración</button>
+          </div>
+
+          <div id="prayers-tab-list">
+            <div id="prayers-filter-tabs" class="version-filter-row compact">
+              <button type="button" class="chip active" data-prayer-filter="Todas">Todas</button>
+              <button type="button" class="chip" data-prayer-filter="Oración">Oración</button>
+              <button type="button" class="chip" data-prayer-filter="Devocional">Devocional</button>
+              <button type="button" class="chip" data-prayer-filter="Agradecimiento">Gracias</button>
+              <button type="button" class="chip" data-prayer-filter="Petición">Petición</button>
+            </div>
+            <div id="prayers-list" class="prayers-list"></div>
+          </div>
+
+          <div id="prayers-tab-create" class="hidden">
+            <form id="prayer-form" class="prayer-form">
+              <input id="prayer-edit-id" type="hidden" />
+              <div class="prayer-templates-wrap">
+                <span class="muted small">Plantillas rápidas:</span>
+                <div class="prayer-templates-row">
+                  <button type="button" class="chip" data-prayer-tpl="gracias">Gracias hoy</button>
+                  <button type="button" class="chip" data-prayer-tpl="paz">Pedir paz</button>
+                  <button type="button" class="chip" data-prayer-tpl="familia">Por mi familia</button>
+                  <button type="button" class="chip" data-prayer-tpl="devocional">Devocional</button>
+                </div>
+              </div>
+
+              <label class="form-field">
+                <span>Tipo</span>
+                <select id="prayer-type" class="compact-select">
+                  <option value="Oración">Oración</option>
+                  <option value="Devocional">Devocional</option>
+                  <option value="Agradecimiento">Agradecimiento</option>
+                  <option value="Petición">Petición</option>
+                </select>
+              </label>
+
+              <label class="form-field">
+                <span>Título</span>
+                <input id="prayer-title" type="text" class="modal-search" placeholder="Ej. Oración por mi familia" required />
+              </label>
+
+              <label class="form-field">
+                <span>Versículo relacionado (opcional)</span>
+                <input id="prayer-verse-ref" type="text" class="modal-search" placeholder="Ej. Filipenses 4:6" />
+              </label>
+
+              <label class="form-field">
+                <span>Tu oración o devocional</span>
+                <textarea id="prayer-body" class="prayer-textarea" rows="6" placeholder="Escribe con tus propias palabras lo que hay en tu corazón..." required></textarea>
+              </label>
+
+              <div class="prayer-form-actions">
+                <button id="btn-prayer-cancel" type="button" class="btn-outline-sm hidden">Cancelar edición</button>
+                <button id="btn-prayer-save" type="submit" class="btn-primary">Guardar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Bottom Navigation -->
@@ -682,6 +786,23 @@
       </div>
       <div id="strongs-modal-body" class="strongs-modal-body">
         <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TEACHING READER -->
+  <div id="modal-teaching" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-label="Lectura de enseñanza">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3 id="teaching-modal-title">Enseñanza</h3>
+        <button class="icon-btn close-modal" data-close="modal-teaching" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="teaching-modal-body" class="teaching-modal-body"></div>
+      <div class="teaching-modal-actions">
+        <button id="btn-teaching-read-verse" type="button" class="btn-outline-sm">📖 Leer pasaje</button>
+        <button id="btn-teaching-create-prayer" type="button" class="btn-primary">✍️ Crear oración</button>
       </div>
     </div>
   </div>

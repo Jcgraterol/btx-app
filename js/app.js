@@ -39,6 +39,52 @@ const PREV_PREFS_KEY = 'btx_biblia_prefs_v1';
 const CATALOG_CACHE_KEY = 'btx_biblia_catalog_v1';
 const STRONG_FAVS_KEY = 'btx_strong_favs_v1';
 const STRONG_RECENT_KEY = 'btx_strong_recent_v1';
+const PRAYERS_KEY = 'btx_prayers_v1';
+
+const PRAYER_TEMPLATES = {
+  gracias: {
+    type: 'Agradecimiento',
+    title: 'Gracias por hoy',
+    verseRef: 'Salmos 107:1',
+    body: 'Señor, hoy te doy gracias por:\n- \n- \n\nGracias por acompañarme y cuidar de mí.'
+  },
+  paz: {
+    type: 'Oración',
+    title: 'Oración por paz',
+    verseRef: 'Filipenses 4:6-7',
+    body: 'Padre, hoy siento preocupación por...\n\nEntrego esto en tus manos y te pido tu paz y sabiduría para dar el siguiente paso.'
+  },
+  familia: {
+    type: 'Petición',
+    title: 'Oración por mi familia',
+    verseRef: 'Josué 24:15',
+    body: 'Señor, te pido que bendigas, protejas y unas a mi familia.\nAyúdanos a escucharnos con paciencia y amarnos cada día.'
+  },
+  devocional: {
+    type: 'Devocional',
+    title: 'Mi devocional de hoy',
+    verseRef: '',
+    body: '¿Qué leí hoy?\n\n¿Qué me enseña sobre Dios?\n\n¿Cómo puedo aplicarlo hoy?\n\nMi oración:'
+  }
+};
+
+function loadPrayers() {
+  try {
+    const raw = localStorage.getItem(PRAYERS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePrayers() {
+  try {
+    localStorage.setItem(PRAYERS_KEY, JSON.stringify(state.prayers));
+  } catch {
+    // ignore quota errors
+  }
+}
 
 const defaultPrefs = {
   book: 50,
@@ -79,6 +125,11 @@ const state = {
   deferredInstallPrompt: null,
   downloadingSet: new Set(),
   beginnerData: null,
+  teachingsData: null,
+  teachingCategory: 'Todas',
+  selectedTeaching: null,
+  prayers: loadPrayers(),
+  prayerFilter: 'Todas',
   // Strong's & Interlinear state
   interlinearContext: null,
   interlinearBundle: null,
@@ -895,6 +946,292 @@ async function renderHomeView() {
   }
 }
 
+async function loadTeachingsData() {
+  if (state.teachingsData) return state.teachingsData;
+  try {
+    const res = await fetch('./data/teachings.json');
+    if (res.ok) {
+      state.teachingsData = await res.json();
+    }
+  } catch {
+    state.teachingsData = null;
+  }
+  return state.teachingsData;
+}
+
+async function renderTeachingsView() {
+  await loadTeachingsData();
+  const data = state.teachingsData;
+  const tabsEl = document.getElementById('teachings-category-tabs');
+  const listEl = document.getElementById('teachings-list');
+  if (!tabsEl || !listEl) return;
+
+  const categories = data?.categories || ['Todas'];
+  tabsEl.innerHTML = '';
+  for (const cat of categories) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `chip${state.teachingCategory === cat ? ' active' : ''}`;
+    btn.textContent = cat;
+    btn.addEventListener('click', () => {
+      state.teachingCategory = cat;
+      renderTeachingsView();
+    });
+    tabsEl.appendChild(btn);
+  }
+
+  const all = data?.teachings || [];
+  const filtered =
+    state.teachingCategory === 'Todas'
+      ? all
+      : all.filter((t) => t.category === state.teachingCategory);
+
+  listEl.innerHTML = '';
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="empty-state">No hay enseñanzas en esta categoría todavía.</div>';
+    return;
+  }
+
+  for (const item of filtered) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'teaching-card';
+    card.innerHTML = `
+      <div class="teaching-card-top">
+        <span class="teaching-icon" aria-hidden="true">${escapeHtml(item.icon || '📖')}</span>
+        <div class="teaching-card-meta">
+          <span class="badge">${escapeHtml(item.category || 'Enseñanza')}</span>
+          <span class="muted small">${escapeHtml(item.readTime || '')}</span>
+        </div>
+      </div>
+      <div class="teaching-card-title">${escapeHtml(item.title)}</div>
+      <p class="teaching-card-summary">${escapeHtml(item.summary || '')}</p>
+      <div class="teaching-card-verse">${escapeHtml(item.verseRef || '')}</div>
+    `;
+    card.addEventListener('click', () => openTeachingModal(item));
+    listEl.appendChild(card);
+  }
+}
+
+function openTeachingModal(teaching) {
+  state.selectedTeaching = teaching;
+  const titleEl = document.getElementById('teaching-modal-title');
+  const bodyEl = document.getElementById('teaching-modal-body');
+  if (!titleEl || !bodyEl) return;
+
+  titleEl.textContent = `${teaching.icon ? `${teaching.icon} ` : ''}${teaching.title}`;
+  const paragraphs = (teaching.body || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('');
+  const reflectionHtml = teaching.reflection
+    ? `<div class="teaching-box"><strong>Pregunta para reflexionar:</strong><p>${escapeHtml(teaching.reflection)}</p></div>`
+    : '';
+  const prayerHtml = teaching.prayerPrompt
+    ? `<div class="teaching-box teaching-prayer-box"><strong>Oración sugerida:</strong><p>${escapeHtml(teaching.prayerPrompt)}</p></div>`
+    : '';
+
+  bodyEl.innerHTML = `
+    <div class="teaching-modal-meta">
+      <span class="badge badge-accent">${escapeHtml(teaching.category || 'Enseñanza')}</span>
+      ${teaching.verseRef ? `<span class="badge">${escapeHtml(teaching.verseRef)}</span>` : ''}
+      ${teaching.readTime ? `<span class="muted small">${escapeHtml(teaching.readTime)}</span>` : ''}
+    </div>
+    <div class="teaching-paragraphs">${paragraphs}</div>
+    ${reflectionHtml}
+    ${prayerHtml}
+  `;
+  openModal('modal-teaching');
+}
+
+function switchPrayerTab(tabName) {
+  document.getElementById('prayers-view-tabs')?.querySelectorAll('[data-prayer-tab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.prayerTab === tabName);
+  });
+  document.getElementById('prayers-tab-list')?.classList.toggle('hidden', tabName !== 'list');
+  document.getElementById('prayers-tab-create')?.classList.toggle('hidden', tabName !== 'create');
+}
+
+function renderPrayersList() {
+  const listEl = document.getElementById('prayers-list');
+  if (!listEl) return;
+
+  document.getElementById('prayers-filter-tabs')?.querySelectorAll('[data-prayer-filter]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.prayerFilter === state.prayerFilter);
+  });
+
+  const filtered =
+    state.prayerFilter === 'Todas'
+      ? state.prayers
+      : state.prayers.filter((p) => p.type === state.prayerFilter);
+
+  listEl.innerHTML = '';
+  if (!filtered.length) {
+    listEl.innerHTML = `
+      <div class="empty-state">
+        <p style="margin:0 0 8px">Aún no tienes oraciones ni devocionales${state.prayerFilter !== 'Todas' ? ` en «${escapeHtml(state.prayerFilter)}»` : ''}.</p>
+        <button type="button" class="btn-primary" id="btn-empty-create-prayer">Crear mi primera oración</button>
+      </div>
+    `;
+    document.getElementById('btn-empty-create-prayer')?.addEventListener('click', () => {
+      resetPrayerForm();
+      switchPrayerTab('create');
+    });
+    return;
+  }
+
+  for (const p of filtered) {
+    const card = document.createElement('article');
+    card.className = `prayer-card${p.answered ? ' is-answered' : ''}`;
+    const dateStr = new Intl.DateTimeFormat('es-ES', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    }).format(new Date(p.updatedAt || p.createdAt || Date.now()));
+
+    card.innerHTML = `
+      <div class="prayer-card-head">
+        <span class="badge ${p.answered ? 'badge-ok' : 'badge-accent'}">${escapeHtml(p.answered ? `${p.type} · Respondida` : p.type)}</span>
+        <span class="muted small">${escapeHtml(dateStr)}</span>
+      </div>
+      <h3 class="prayer-card-title">${escapeHtml(p.title)}</h3>
+      ${p.verseRef ? `<button type="button" class="prayer-verse-chip">${escapeHtml(p.verseRef)} →</button>` : ''}
+      <p class="prayer-card-body">${escapeHtml(p.body)}</p>
+      <div class="prayer-card-actions">
+        <button type="button" class="chip" data-act="answered">${p.answered ? '↩ Reabrir' : '✓ Respondida'}</button>
+        <button type="button" class="chip" data-act="edit">Editar</button>
+        <button type="button" class="chip" data-act="copy">Copiar</button>
+        <button type="button" class="chip" data-act="share">Compartir</button>
+        <button type="button" class="chip chip-danger" data-act="delete">Eliminar</button>
+      </div>
+    `;
+
+    card.querySelector('.prayer-verse-chip')?.addEventListener('click', () => {
+      const parsed = parseDirectReference(p.verseRef.split('-')[0]);
+      if (parsed) {
+        goToLocation(parsed.book.id, parsed.chapter, parsed.verse);
+      } else {
+        showToast('Referencia no reconocida');
+      }
+    });
+    card.querySelector('[data-act="answered"]')?.addEventListener('click', () => {
+      p.answered = !p.answered;
+      p.updatedAt = Date.now();
+      savePrayers();
+      renderPrayersList();
+    });
+    card.querySelector('[data-act="edit"]')?.addEventListener('click', () => startEditPrayer(p));
+    card.querySelector('[data-act="copy"]')?.addEventListener('click', async () => {
+      const text = `${p.title}${p.verseRef ? ` (${p.verseRef})` : ''}\n\n${p.body}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Oración copiada');
+      } catch {
+        showToast('No se pudo copiar');
+      }
+    });
+    card.querySelector('[data-act="share"]')?.addEventListener('click', async () => {
+      const text = `${p.title}${p.verseRef ? ` (${p.verseRef})` : ''}\n\n${p.body}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: p.title, text });
+        } catch {
+          // cancelled
+        }
+      } else {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('Texto copiado para compartir');
+        } catch {
+          showToast('No se pudo compartir');
+        }
+      }
+    });
+    card.querySelector('[data-act="delete"]')?.addEventListener('click', () => {
+      state.prayers = state.prayers.filter((x) => x.id !== p.id);
+      savePrayers();
+      renderPrayersList();
+      showToast('Eliminado');
+    });
+
+    listEl.appendChild(card);
+  }
+}
+
+function resetPrayerForm() {
+  const editEl = document.getElementById('prayer-edit-id');
+  const typeEl = document.getElementById('prayer-type');
+  const titleEl = document.getElementById('prayer-title');
+  const verseEl = document.getElementById('prayer-verse-ref');
+  const bodyEl = document.getElementById('prayer-body');
+  const cancelBtn = document.getElementById('btn-prayer-cancel');
+  const saveBtn = document.getElementById('btn-prayer-save');
+  if (editEl) editEl.value = '';
+  if (typeEl) typeEl.value = 'Oración';
+  if (titleEl) titleEl.value = '';
+  if (verseEl) verseEl.value = '';
+  if (bodyEl) bodyEl.value = '';
+  if (cancelBtn) cancelBtn.classList.add('hidden');
+  if (saveBtn) saveBtn.textContent = 'Guardar';
+}
+
+function startEditPrayer(p) {
+  document.getElementById('prayer-edit-id').value = p.id;
+  document.getElementById('prayer-type').value = p.type || 'Oración';
+  document.getElementById('prayer-title').value = p.title || '';
+  document.getElementById('prayer-verse-ref').value = p.verseRef || '';
+  document.getElementById('prayer-body').value = p.body || '';
+  document.getElementById('btn-prayer-cancel').classList.remove('hidden');
+  document.getElementById('btn-prayer-save').textContent = 'Actualizar';
+  switchPrayerTab('create');
+}
+
+function applyPrayerTemplate(tplKey) {
+  const tpl = PRAYER_TEMPLATES[tplKey];
+  if (!tpl) return;
+  document.getElementById('prayer-type').value = tpl.type;
+  document.getElementById('prayer-title').value = tpl.title;
+  document.getElementById('prayer-verse-ref').value = tpl.verseRef;
+  document.getElementById('prayer-body').value = tpl.body;
+}
+
+function handlePrayerSubmit(event) {
+  event.preventDefault();
+  const editId = document.getElementById('prayer-edit-id').value.trim();
+  const type = document.getElementById('prayer-type').value;
+  const title = document.getElementById('prayer-title').value.trim();
+  const verseRef = document.getElementById('prayer-verse-ref').value.trim();
+  const body = document.getElementById('prayer-body').value.trim();
+  if (!title || !body) return;
+
+  if (editId) {
+    const existing = state.prayers.find((x) => x.id === editId);
+    if (existing) {
+      existing.type = type;
+      existing.title = title;
+      existing.verseRef = verseRef;
+      existing.body = body;
+      existing.updatedAt = Date.now();
+    }
+    showToast('Oración actualizada');
+  } else {
+    state.prayers.unshift({
+      id: `pr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      type,
+      title,
+      verseRef,
+      body,
+      answered: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    showToast('Oración guardada');
+  }
+
+  savePrayers();
+  resetPrayerForm();
+  state.prayerFilter = 'Todas';
+  switchPrayerTab('list');
+  renderPrayersList();
+}
+
 function switchView(viewName) {
   state.activeView = viewName;
   document.querySelectorAll('.view').forEach((v) => {
@@ -919,6 +1256,12 @@ function switchView(viewName) {
     renderVersionsManager();
     renderBookmarksList();
     refreshStrongsOfflineStatus();
+  }
+  if (viewName === 'teachings') {
+    renderTeachingsView();
+  }
+  if (viewName === 'prayers') {
+    renderPrayersList();
   }
 }
 
@@ -2471,6 +2814,50 @@ function bindEvents() {
   document.getElementById('btn-home-lexicon')?.addEventListener('click', () => switchView('lexicon'));
   document.getElementById('btn-home-search')?.addEventListener('click', () => switchView('search'));
   document.getElementById('btn-home-library')?.addEventListener('click', () => switchView('library'));
+  document.getElementById('btn-home-teachings')?.addEventListener('click', () => switchView('teachings'));
+  document.getElementById('btn-home-prayers')?.addEventListener('click', () => {
+    switchPrayerTab('list');
+    switchView('prayers');
+  });
+  document.getElementById('btn-teachings-back-home')?.addEventListener('click', () => switchView('home'));
+  document.getElementById('btn-prayers-back-home')?.addEventListener('click', () => switchView('home'));
+  document.getElementById('btn-teaching-read-verse')?.addEventListener('click', () => {
+    const t = state.selectedTeaching;
+    if (t && t.book && t.chapter) {
+      closeModal('modal-teaching');
+      goToLocation(t.book, t.chapter, t.verse || null);
+    }
+  });
+  document.getElementById('btn-teaching-create-prayer')?.addEventListener('click', () => {
+    const t = state.selectedTeaching;
+    closeModal('modal-teaching');
+    resetPrayerForm();
+    if (t) {
+      document.getElementById('prayer-type').value = 'Devocional';
+      document.getElementById('prayer-title').value = `Oración: ${t.title}`;
+      document.getElementById('prayer-verse-ref').value = t.verseRef || '';
+      document.getElementById('prayer-body').value = t.prayerPrompt || '';
+    }
+    switchPrayerTab('create');
+    switchView('prayers');
+  });
+  document.getElementById('prayers-view-tabs')?.querySelectorAll('[data-prayer-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchPrayerTab(btn.dataset.prayerTab));
+  });
+  document.getElementById('prayers-filter-tabs')?.querySelectorAll('[data-prayer-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.prayerFilter = btn.dataset.prayerFilter;
+      renderPrayersList();
+    });
+  });
+  document.querySelectorAll('[data-prayer-tpl]').forEach((btn) => {
+    btn.addEventListener('click', () => applyPrayerTemplate(btn.dataset.prayerTpl));
+  });
+  document.getElementById('prayer-form')?.addEventListener('submit', handlePrayerSubmit);
+  document.getElementById('btn-prayer-cancel')?.addEventListener('click', () => {
+    resetPrayerForm();
+    switchPrayerTab('list');
+  });
   document.getElementById('btn-home-read-daily')?.addEventListener('click', () => {
     const dv = getDailyVerse();
     goToLocation(dv.book, dv.chapter, dv.verse);
