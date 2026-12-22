@@ -284,12 +284,14 @@ function applyAppearance() {
   document.documentElement.setAttribute('data-mode', readingMode);
   document.documentElement.style.setProperty('--reader-size', `${fontSize}px`);
 
-  if (el['label-reading-mode']) {
-    el['label-reading-mode'].textContent = isEasy ? 'Fácil' : 'Estudio';
-  }
   if (el['btn-reading-mode']) {
     el['btn-reading-mode'].classList.toggle('is-study', !isEasy);
+    el['btn-reading-mode'].title = isEasy
+      ? 'Modo Fácil activo (tocar para cambiar a Estudio)'
+      : 'Modo Estudio activo (tocar para cambiar a Fácil)';
   }
+  document.getElementById('icon-mode-easy')?.classList.toggle('hidden', !isEasy);
+  document.getElementById('icon-mode-study')?.classList.toggle('hidden', isEasy);
   document.querySelectorAll('[data-reading-mode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.readingMode === readingMode);
   });

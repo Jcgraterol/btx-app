@@ -50,9 +50,17 @@
         </button>
       </div>
       <div class="top-bar-right">
-        <button id="btn-reading-mode" class="pill-btn pill-mode" type="button" title="Cambiar entre Modo Fácil y Modo Estudio"
-          aria-label="Cambiar modo de lectura">
-          <span id="label-reading-mode">Fácil</span>
+        <button id="btn-reading-mode" class="icon-btn icon-mode-btn" type="button" title="Modo Fácil (tocar para cambiar a Estudio)"
+          aria-label="Cambiar entre Modo Fácil y Modo Estudio">
+          <svg id="icon-mode-easy" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z" />
+          </svg>
+          <svg id="icon-mode-study" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+            <path d="M6 12v5c3 3 9 3 12 0v-5" />
+          </svg>
         </button>
         <button id="btn-compare-toggle" class="icon-btn" type="button" title="Comparar dos versiones"
           aria-label="Activar o desactivar comparación de versiones" aria-pressed="false">
