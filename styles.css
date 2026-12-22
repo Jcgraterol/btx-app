@@ -2372,3 +2372,50 @@ html[data-mode="easy"] .nav-chap-btn {
   color: #f87171;
   border-color: rgba(248, 113, 113, 0.3);
 }
+
+/* ---------- YOUTUBE CHANNEL CARD ---------- */
+.home-youtube-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: 14px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.home-youtube-card:hover {
+  border-color: rgba(239, 68, 68, 0.65);
+  transform: translateY(-1px);
+}
+
+.home-youtube-icon {
+  color: #ef4444;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.home-youtube-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.home-youtube-text strong {
+  font-size: 0.96rem;
+}
+
+.home-youtube-text span {
+  font-size: 0.8rem;
+  color: var(--text-muted, #94a3b8);
+}
+
+.home-youtube-arrow {
+  font-size: 1.2rem;
+  color: #ef4444;
+}

@@ -240,6 +240,7 @@ function cacheDom() {
     'interlinear-view-tabs', 'interlinear-body',
     'modal-strongs', 'btn-strongs-back', 'strongs-modal-id', 'strongs-modal-lang',
     'btn-strongs-fav', 'btn-strongs-copy', 'strongs-modal-body',
+    'modal-teaching',
     'toast', 'meta-theme-color'
   ];
   for (const id of ids) {
@@ -1269,11 +1270,13 @@ function switchView(viewName) {
 
 /* ---------- MODALS ---------- */
 function openModal(id) {
-  el[id].classList.remove('hidden');
+  const modal = el[id] || document.getElementById(id);
+  modal?.classList.remove('hidden');
 }
 
 function closeModal(id) {
-  el[id].classList.add('hidden');
+  const modal = el[id] || document.getElementById(id);
+  modal?.classList.add('hidden');
 }
 
 function switchBookPickerTab(tab, bookObj = null) {
