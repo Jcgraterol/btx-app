@@ -2114,26 +2114,59 @@ async function handleSearchSubmit(event) {
     el['search-results'].appendChild(jumpCard);
   }
 
+  await loadBeginnerData();
   const topicMatches = findBeginnerTopicMatches(query);
-  for (const topic of topicMatches) {
-    const groupCard = document.createElement('div');
-    groupCard.className = 'search-result-card search-topic-card';
-    const head = document.createElement('div');
-    head.className = 'search-result-ref';
-    head.textContent = `💡 Tema sugerido: ${topic.title}`;
-    groupCard.appendChild(head);
+  let topicVerseCount = 0;
 
-    for (const r of topic.refs || []) {
-      const itemBtn = document.createElement('button');
-      itemBtn.type = 'button';
-      itemBtn.className = 'search-topic-ref-btn';
-      itemBtn.innerHTML = `<strong>${escapeHtml(r.ref)}</strong> — <span>${escapeHtml(r.preview || '')}</span>`;
-      itemBtn.addEventListener('click', () => {
-        goToLocation(r.book, r.chapter, r.verse);
-      });
-      groupCard.appendChild(itemBtn);
+  if (topicMatches.length > 0) {
+    const resolvedTopics = await Promise.all(
+      topicMatches.map(async (topic) => {
+        const filteredRefs = (topic.refs || []).filter((r) => {
+          if (state.searchTestament === 'AT') return Number(r.book) <= 39;
+          if (state.searchTestament === 'NT') return Number(r.book) >= 40;
+          return true;
+        });
+        const items = await Promise.all(
+          filteredRefs.map(async (r) => {
+            try {
+              const ch = await getChapter(version, r.book, r.chapter);
+              const foundV = ch?.verses?.find((v) => Number(v.verse) === Number(r.verse));
+              if (foundV) {
+                return { ...r, text: stripStrongAndHtml(foundV.text), fromVersion: true };
+              }
+            } catch {
+              // fallback to preview
+            }
+            return { ...r, text: r.preview || '', fromVersion: false };
+          })
+        );
+        return { topic, items };
+      })
+    );
+
+    for (const { topic, items } of resolvedTopics) {
+      if (!items.length) continue;
+      const groupCard = document.createElement('div');
+      groupCard.className = 'search-result-card search-topic-card';
+      const head = document.createElement('div');
+      head.className = 'search-result-ref';
+      head.textContent = `💡 Tema relacionado: ${topic.title}`;
+      groupCard.appendChild(head);
+
+      for (const item of items) {
+        topicVerseCount++;
+        const itemBtn = document.createElement('button');
+        itemBtn.type = 'button';
+        itemBtn.className = 'search-topic-ref-btn';
+        const verTag = item.fromVersion ? ` (${version})` : '';
+        itemBtn.innerHTML = `<strong>${escapeHtml(item.ref)}${escapeHtml(verTag)}</strong> — <span>${escapeHtml(item.text)}</span>`;
+        itemBtn.addEventListener('click', () => {
+          goToLocation(item.book, item.chapter, item.verse);
+        });
+        groupCard.appendChild(itemBtn);
+      }
+      el['search-results'].appendChild(groupCard);
     }
-    el['search-results'].appendChild(groupCard);
   }
 
   try {
@@ -2148,10 +2181,11 @@ async function handleSearchSubmit(event) {
           ? 'búsqueda en línea'
           : 'búsqueda en capítulos guardados';
 
-    el['search-status'].textContent = `${results.length} resultados mostrados${total > results.length ? ` de ${total}` : ''
+    const topicPrefix = topicVerseCount > 0 ? `${topicVerseCount} versículos por tema + ` : '';
+    el['search-status'].textContent = `${topicPrefix}${results.length} coincidencias de texto${total > results.length ? ` de ${total}` : ''
       } en ${version} (${modeLabel}).`;
 
-    if (results.length === 0 && !directRef) {
+    if (results.length === 0 && !directRef && topicVerseCount === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
       empty.textContent = `No se encontraron versículos con "${query}" en ${version}.`;
@@ -2990,6 +3024,7 @@ async function registerServiceWorker() {
 function mergeCatalogVersions(remote) {
   const map = new Map(state.versions.map((v) => [v.short_name, v]));
   for (const item of remote) {
+    if (item.short_name === 'NVI') continue;
     if (!map.has(item.short_name)) {
       map.set(item.short_name, item);
     } else {
@@ -3035,6 +3070,9 @@ async function syncCatalogInBackground(force = false) {
 }
 
 async function init() {
+  if (state.prefs.versionA === 'NVI') state.prefs.versionA = 'BTX3';
+  if (state.prefs.versionB === 'NVI') state.prefs.versionB = 'HEB';
+  if (state.prefs.concordanceVersion === 'NVI') state.prefs.concordanceVersion = 'BTX3';
   cacheDom();
   loadCachedCatalog();
   applyAppearance();

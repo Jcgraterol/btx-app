@@ -212,12 +212,52 @@
   ],
   "searchTopics": [
     {
-      "keywords": ["matrimonio", "esposo", "esposa", "casamiento", "boda", "pareja"],
+      "keywords": ["matrimonio", "esposo", "esposa", "casamiento", "boda", "pareja", "conyuge"],
       "title": "Matrimonio y vida en pareja",
       "refs": [
         { "book": 1, "chapter": 2, "verse": 24, "ref": "Génesis 2:24", "preview": "Por tanto, dejará el hombre a su padre y a su madre, y se unirá a su mujer..." },
-        { "book": 21, "chapter": 4, "verse": 9, "ref": "Eclesiastés 4:9-12", "preview": "Mejores son dos que uno; porque tienen mejor paga de su trabajo..." },
-        { "book": 49, "chapter": 5, "verse": 25, "ref": "Efesios 5:25", "preview": "Maridos, amad a vuestras mujeres, así como Cristo amó a la iglesia..." }
+        { "book": 21, "chapter": 4, "verse": 12, "ref": "Eclesiastés 4:12", "preview": "Y si alguno prevaleciere contra uno, dos le resistirán; y cordón de tres dobleces no se rompe pronto." },
+        { "book": 21, "chapter": 4, "verse": 9, "ref": "Eclesiastés 4:9", "preview": "Mejores son dos que uno; porque tienen mejor paga de su trabajo." },
+        { "book": 20, "chapter": 18, "verse": 22, "ref": "Proverbios 18:22", "preview": "El que halla esposa halla el bien, y alcanza la benevolencia de Jehová." },
+        { "book": 41, "chapter": 10, "verse": 9, "ref": "Marcos 10:9", "preview": "Por tanto, lo que Dios juntó, no lo separe el hombre." },
+        { "book": 49, "chapter": 5, "verse": 25, "ref": "Efesios 5:25", "preview": "Maridos, amad a vuestras mujeres, así como Cristo amó a la iglesia..." },
+        { "book": 51, "chapter": 3, "verse": 14, "ref": "Colosenses 3:14", "preview": "Y sobre todas estas cosas vestíos de amor, que es el vínculo perfecto." }
+      ]
+    },
+    {
+      "keywords": ["familia", "hijos", "padres", "hogar", "casa", "crianza"],
+      "title": "Familia, padres e hijos",
+      "refs": [
+        { "book": 20, "chapter": 22, "verse": 6, "ref": "Proverbios 22:6", "preview": "Instruye al niño en su camino, y aun cuando fuere viejo no se apartará de él." },
+        { "book": 49, "chapter": 6, "verse": 1, "ref": "Efesios 6:1-2", "preview": "Hijos, obedeced en el Señor a vuestros padres, porque esto es justo." },
+        { "book": 6, "chapter": 24, "verse": 15, "ref": "Josué 24:15", "preview": "Pero yo y mi casa serviremos a Jehová." }
+      ]
+    },
+    {
+      "keywords": ["tristeza", "duelo", "llorar", "consuelo", "depresion", "soledad"],
+      "title": "Consuelo en la tristeza",
+      "refs": [
+        { "book": 19, "chapter": 34, "verse": 18, "ref": "Salmos 34:18", "preview": "Cercano está Jehová a los quebrantados de corazón; y salva a los contritos de espíritu." },
+        { "book": 40, "chapter": 5, "verse": 4, "ref": "Mateo 5:4", "preview": "Bienaventurados los que lloran, porque ellos recibirán consolación." },
+        { "book": 66, "chapter": 21, "verse": 4, "ref": "Apocalipsis 21:4", "preview": "Enjugará Dios toda lágrima de los ojos de ellos; y ya no habrá muerte..." }
+      ]
+    },
+    {
+      "keywords": ["dinero", "finanzas", "trabajo", "provision", "riqueza", "economia"],
+      "title": "Trabajo, dinero y provisión",
+      "refs": [
+        { "book": 50, "chapter": 4, "verse": 19, "ref": "Filipenses 4:19", "preview": "Mi Dios, pues, suplirá todo lo que os falta conforme a sus riquezas en gloria..." },
+        { "book": 51, "chapter": 3, "verse": 23, "ref": "Colosenses 3:23", "preview": "Y todo lo que hagáis, hacedlo de corazón, como para el Señor y no para los hombres." },
+        { "book": 40, "chapter": 6, "verse": 33, "ref": "Mateo 6:33", "preview": "Mas buscad primeramente el reino de Dios y su justicia, y todas estas cosas os serán añadidas." }
+      ]
+    },
+    {
+      "keywords": ["esperanza", "futuro", "fe", "confiar", "confianza", "promesa"],
+      "title": "Fe, esperanza y futuro",
+      "refs": [
+        { "book": 24, "chapter": 29, "verse": 11, "ref": "Jeremías 29:11", "preview": "Porque yo sé los pensamientos que tengo acerca de vosotros, dice Jehová, pensamientos de paz..." },
+        { "book": 58, "chapter": 11, "verse": 1, "ref": "Hebreos 11:1", "preview": "Es, pues, la fe la certeza de lo que se espera, la convicción de lo que no se ve." },
+        { "book": 45, "chapter": 15, "verse": 13, "ref": "Romanos 15:13", "preview": "Y el Dios de esperanza os llene de todo gozo y paz en el creer..." }
       ]
     },
     {

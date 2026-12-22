@@ -72,7 +72,6 @@ export const DEFAULT_VERSIONS = [
   { short_name: 'BTX3', full_name: 'Biblia Textual 3ª Edición', language: 'es', label: 'Español', freeOffline: false },
   { short_name: 'RV1960', full_name: 'Reina-Valera 1960', language: 'es', label: 'Español', freeOffline: false },
   { short_name: 'RV1909', full_name: 'Reina-Valera 1909 (Dominio Público)', language: 'es', label: 'Español', freeOffline: true },
-  { short_name: 'NVI', full_name: 'Nueva Versión Internacional', language: 'es', label: 'Español', freeOffline: false },
   { short_name: 'NTV', full_name: 'Nueva Traducción Viviente', language: 'es', label: 'Español', freeOffline: false },
   { short_name: 'LBLA', full_name: 'La Biblia de las Américas', language: 'es', label: 'Español', freeOffline: false },
   { short_name: 'DHH', full_name: 'Dios Habla Hoy', language: 'es', label: 'Español', freeOffline: false },
