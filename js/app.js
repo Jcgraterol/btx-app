@@ -23,6 +23,7 @@ import {
   searchStrongDictionary
 } from './api.js';
 import { cleanHebrewDisplay, hasHebrew, isHebrewVersion, transliterateHebrew } from './hebrew.js';
+import { initDevotionalModule } from './devotional.js';
 import { cleanGreekDisplay, hasGreek, isGreekVersion, transliterateGreek } from './greek.js';
 import {
   buildInterlinearRows,
@@ -2836,12 +2837,8 @@ function bindEvents() {
   document.getElementById('btn-teaching-create-prayer')?.addEventListener('click', () => {
     const t = state.selectedTeaching;
     closeModal('modal-teaching');
-    resetPrayerForm();
-    if (t) {
-      document.getElementById('prayer-type').value = 'Devocional';
-      document.getElementById('prayer-title').value = `Oración: ${t.title}`;
-      document.getElementById('prayer-verse-ref').value = t.verseRef || '';
-      document.getElementById('prayer-body').value = t.prayerPrompt || '';
+    if (t && devotionalApi?.setTeachingDraft) {
+      devotionalApi.setTeachingDraft(t);
     }
     switchPrayerTab('create');
     switchView('prayers');
@@ -3460,6 +3457,8 @@ async function syncCatalogInBackground(force = false) {
   }
 }
 
+let devotionalApi = null;
+
 async function init() {
   if (state.prefs.versionA === 'NVI') state.prefs.versionA = 'BTX3';
   if (state.prefs.versionB === 'NVI') state.prefs.versionB = 'HEB';
@@ -3470,6 +3469,18 @@ async function init() {
   updateNetworkBanner();
   bindEvents();
   await loadBeginnerData();
+  devotionalApi = initDevotionalModule({
+    BIBLE_BOOKS,
+    getBookById,
+    normalizeText,
+    stripStrongAndHtml,
+    getChapter,
+    searchStrongDictionary,
+    getState: () => state,
+    showToast,
+    escapeHtml,
+    goToLocation
+  });
   await refreshOfflineAndBookmarks();
   renderHomeView();
   await loadCurrentChapter();

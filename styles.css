@@ -2419,3 +2419,280 @@ html[data-mode="easy"] .nav-chap-btn {
   font-size: 1.2rem;
   color: #ef4444;
 }
+
+/* ---------- SOAP DEVOTIONAL STUDIO ---------- */
+.soap-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.soap-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.soap-date-field {
+  min-width: 145px;
+}
+
+.soap-step {
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 14px;
+  background: var(--bg-card, rgba(255, 255, 255, 0.04));
+  overflow: hidden;
+}
+
+.soap-step-header {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.soap-step-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(96, 165, 250, 0.18);
+  color: var(--accent, #60a5fa);
+  font-weight: 800;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.soap-step-titles {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.soap-step-titles strong {
+  font-size: 0.96rem;
+}
+
+.soap-step-titles small {
+  font-size: 0.78rem;
+  color: var(--text-muted, #94a3b8);
+}
+
+.soap-step-chevron {
+  transition: transform 0.2s ease;
+  color: var(--text-muted, #94a3b8);
+}
+
+.soap-step:not(.open) .soap-step-chevron {
+  transform: rotate(-90deg);
+}
+
+.soap-step:not(.open) .soap-step-body {
+  display: none;
+}
+
+.soap-step-body {
+  padding: 0 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.soap-passage-bar {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.soap-passage-bar .modal-search {
+  flex: 1;
+}
+
+.soap-citas-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.soap-cita-card {
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  background: rgba(96, 165, 250, 0.06);
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.soap-cita-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.soap-cita-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.soap-cita-text {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  user-select: text;
+}
+
+.soap-compare-box {
+  margin-top: 0.35rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--border, rgba(255, 255, 255, 0.14));
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.soap-compare-text {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.soap-keywords-chips,
+.soap-annexed-defs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.soap-kw-chip {
+  border-color: rgba(96, 165, 250, 0.4);
+  background: rgba(96, 165, 250, 0.1);
+}
+
+.soap-annex-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.soap-annex-pill button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  font-size: 0.78rem;
+}
+
+.soap-citation-popover {
+  position: fixed;
+  left: 50%;
+  bottom: calc(74px + var(--safe-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(92vw, 520px);
+  z-index: 60;
+  background: var(--surface, #131c31);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.soap-pop-head,
+.soap-pop-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.soap-pop-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  max-height: 95px;
+  overflow-y: auto;
+}
+
+.soap-dict-tooltip {
+  position: fixed;
+  left: 50%;
+  bottom: calc(74px + var(--safe-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 58;
+}
+
+.soap-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.soap-drawer {
+  width: 100%;
+  max-height: 75vh;
+  background: var(--surface, #131c31);
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  border-radius: 18px 18px 0 0;
+  padding: 0.75rem 1.1rem calc(1rem + var(--safe-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.soap-drawer-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.soap-drawer-lemma {
+  font-size: 1.1rem;
+}
+
+.soap-drawer-def {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.55;
+}
+
+@media (min-width: 768px) {
+  .soap-drawer-backdrop {
+    align-items: stretch;
+    justify-content: flex-end;
+  }
+
+  .soap-drawer {
+    width: 380px;
+    max-height: 100vh;
+    height: 100%;
+    border-radius: 16px 0 0 16px;
+    border-top: none;
+    border-left: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  }
+
+  .soap-drawer .modal-handle {
+    display: none;
+  }
+}

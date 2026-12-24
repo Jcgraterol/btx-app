@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biblia-pwa-v9';
+const CACHE_NAME = 'biblia-pwa-v10';
 const APP_SHELL = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   './js/strongs.js',
   './js/db.js',
   './js/api.js',
+  './js/devotional.js',
   './js/app.js'
 ];
 

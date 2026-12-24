@@ -490,10 +490,11 @@
           </div>
           <div class="segmented modal-mode-tabs" id="prayers-view-tabs" role="tablist" aria-label="Secciones de oración">
             <button type="button" class="seg-btn active" data-prayer-tab="list">Mis escritos</button>
-            <button type="button" class="seg-btn" data-prayer-tab="create">Crear oración</button>
+            <button type="button" class="seg-btn" data-prayer-tab="create">Crear Devocional</button>
           </div>
 
           <div id="prayers-tab-list">
+            <div id="soap-saved-list" class="prayers-list"></div>
             <div id="prayers-filter-tabs" class="version-filter-row compact">
               <button type="button" class="chip active" data-prayer-filter="Todas">Todas</button>
               <button type="button" class="chip" data-prayer-filter="Oración">Oración</button>
@@ -505,48 +506,126 @@
           </div>
 
           <div id="prayers-tab-create" class="hidden">
-            <form id="prayer-form" class="prayer-form">
-              <input id="prayer-edit-id" type="hidden" />
-              <div class="prayer-templates-wrap">
-                <span class="muted small">Plantillas rápidas:</span>
-                <div class="prayer-templates-row">
-                  <button type="button" class="chip" data-prayer-tpl="gracias">Gracias hoy</button>
-                  <button type="button" class="chip" data-prayer-tpl="paz">Pedir paz</button>
-                  <button type="button" class="chip" data-prayer-tpl="familia">Por mi familia</button>
-                  <button type="button" class="chip" data-prayer-tpl="devocional">Devocional</button>
-                </div>
+            <form id="soap-devotional-form" class="soap-form">
+              <div class="soap-meta-row">
+                <label class="form-field" style="flex:1">
+                  <span>Título del devocional</span>
+                  <input id="soap-title" type="text" class="modal-search" placeholder="Ej. Descansar en las promesas de Dios" required />
+                </label>
+                <label class="form-field soap-date-field">
+                  <span>Fecha</span>
+                  <input id="soap-date" type="date" class="modal-search" />
+                </label>
               </div>
 
-              <label class="form-field">
-                <span>Tipo</span>
-                <select id="prayer-type" class="compact-select">
-                  <option value="Oración">Oración</option>
-                  <option value="Devocional">Devocional</option>
-                  <option value="Agradecimiento">Agradecimiento</option>
-                  <option value="Petición">Petición</option>
-                </select>
-              </label>
+              <!-- BLOQUE 1: S - PASAJE -->
+              <section class="soap-step open" data-soap-step="pasaje">
+                <button type="button" class="soap-step-header" aria-expanded="true">
+                  <span class="soap-step-badge">S</span>
+                  <span class="soap-step-titles">
+                    <strong>Pasaje (Scripture)</strong>
+                    <small>Busca e inserta uno o varios versículos</small>
+                  </span>
+                  <span class="soap-step-chevron">▾</span>
+                </button>
+                <div class="soap-step-body">
+                  <div class="soap-passage-bar">
+                    <input id="soap-passage-input" type="search" class="modal-search" placeholder="Escribe cita (ej. Juan 3:16, Sal 23:1-3)" />
+                    <button id="soap-passage-add-btn" type="button" class="btn-primary">Agregar</button>
+                  </div>
+                  <div id="soap-citas-list" class="soap-citas-list"></div>
+                  <div id="soap-keywords-chips" class="soap-keywords-chips"></div>
+                </div>
+              </section>
 
-              <label class="form-field">
-                <span>Título</span>
-                <input id="prayer-title" type="text" class="modal-search" placeholder="Ej. Oración por mi familia" required />
-              </label>
+              <!-- BLOQUE 2: O - OBSERVACIÓN -->
+              <section class="soap-step open" data-soap-step="observacion">
+                <button type="button" class="soap-step-header" aria-expanded="true">
+                  <span class="soap-step-badge">O</span>
+                  <span class="soap-step-titles">
+                    <strong>Observación</strong>
+                    <small>¿Qué dice el texto? Usa <code>/jn 3:16</code> para insertar citas</small>
+                  </span>
+                  <span class="soap-step-chevron">▾</span>
+                </button>
+                <div class="soap-step-body">
+                  <textarea id="soap-observacion" class="prayer-textarea" rows="5" placeholder="Anota ideas clave, contexto o escribe /sal 23:1 para insertar un versículo..."></textarea>
+                  <div id="soap-annexed-defs" class="soap-annexed-defs"></div>
+                </div>
+              </section>
 
-              <label class="form-field">
-                <span>Versículo relacionado (opcional)</span>
-                <input id="prayer-verse-ref" type="text" class="modal-search" placeholder="Ej. Filipenses 4:6" />
-              </label>
+              <!-- BLOQUE 3: A - APLICACIÓN -->
+              <section class="soap-step open" data-soap-step="aplicacion">
+                <button type="button" class="soap-step-header" aria-expanded="true">
+                  <span class="soap-step-badge">A</span>
+                  <span class="soap-step-titles">
+                    <strong>Aplicación</strong>
+                    <small>¿Cómo lo llevo a mi vida hoy?</small>
+                  </span>
+                  <span class="soap-step-chevron">▾</span>
+                </button>
+                <div class="soap-step-body">
+                  <textarea id="soap-aplicacion" class="prayer-textarea" rows="4" placeholder="Escribe un paso práctico o reflexión personal para tu día..."></textarea>
+                </div>
+              </section>
 
-              <label class="form-field">
-                <span>Tu oración o devocional</span>
-                <textarea id="prayer-body" class="prayer-textarea" rows="6" placeholder="Escribe con tus propias palabras lo que hay en tu corazón..." required></textarea>
-              </label>
+              <!-- BLOQUE 4: P - ORACIÓN -->
+              <section class="soap-step open" data-soap-step="oracion">
+                <button type="button" class="soap-step-header" aria-expanded="true">
+                  <span class="soap-step-badge">P</span>
+                  <span class="soap-step-titles">
+                    <strong>Oración</strong>
+                    <small>Responde a Dios con tus palabras</small>
+                  </span>
+                  <span class="soap-step-chevron">▾</span>
+                </button>
+                <div class="soap-step-body">
+                  <textarea id="soap-oracion" class="prayer-textarea" rows="4" placeholder="Señor, gracias por tu Palabra..."></textarea>
+                </div>
+              </section>
 
               <div class="prayer-form-actions">
-                <button id="btn-prayer-cancel" type="button" class="btn-outline-sm hidden">Cancelar edición</button>
-                <button id="btn-prayer-save" type="submit" class="btn-primary">Guardar</button>
+                <button id="btn-soap-reset" type="button" class="btn-outline-sm">Limpiar</button>
+                <button id="btn-soap-export" type="button" class="btn-outline-sm">📋 Copiar texto</button>
+                <button id="btn-soap-save" type="submit" class="btn-primary">Guardar devocional</button>
               </div>
             </form>
+
+            <!-- Vista previa flotante de cita detectada (/cita o natural) -->
+            <div id="soap-citation-popover" class="soap-citation-popover hidden" role="region" aria-label="Vista previa de cita">
+              <div class="soap-pop-head">
+                <strong id="soap-pop-ref">Juan 3:16</strong>
+                <button id="btn-soap-pop-close" type="button" class="icon-btn-sm" aria-label="Cerrar">✕</button>
+              </div>
+              <p id="soap-pop-text" class="soap-pop-text"></p>
+              <div class="soap-pop-actions">
+                <span class="muted small">Pulsa Enter o clic para insertar</span>
+                <button id="btn-soap-pop-insert" type="button" class="btn-primary">Insertar cita</button>
+              </div>
+            </div>
+
+            <!-- Tooltip flotante al seleccionar texto -->
+            <div id="soap-dict-tooltip" class="soap-dict-tooltip hidden">
+              <button id="btn-soap-lookup-selection" type="button" class="btn-primary">📖 Ver en diccionario</button>
+            </div>
+          </div>
+
+          <!-- Drawer / Bottom Sheet del Diccionario interno -->
+          <div id="soap-dict-drawer" class="soap-drawer-backdrop hidden" role="dialog" aria-modal="true" aria-label="Diccionario rápido">
+            <aside class="soap-drawer">
+              <div class="modal-handle"></div>
+              <div class="modal-header">
+                <div>
+                  <h3 id="soap-drawer-term" style="margin:0">Término</h3>
+                  <span id="soap-drawer-badge" class="badge badge-accent">Diccionario</span>
+                </div>
+                <button id="soap-dict-drawer-close" class="icon-btn" type="button" aria-label="Cerrar">✕</button>
+              </div>
+              <div id="soap-drawer-body" class="soap-drawer-body"></div>
+              <div class="soap-drawer-footer">
+                <button id="btn-soap-drawer-insert" type="button" class="btn-primary" style="width:100%">＋ Anexar resumen a Observación</button>
+              </div>
+            </aside>
           </div>
         </div>
       </section>
