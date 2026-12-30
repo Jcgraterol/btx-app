@@ -773,15 +773,15 @@ export function initDevotionalModule(deps) {
     const citasTxt = (d.citas || []).map((c) => `${c.ref} (${c.version}):\n"${c.text}"`).join('\n\n');
     const defsTxt = (d.definicionesAnexadas || []).map((x) => `- ${x.term}: ${x.summary}`).join('\n');
     return [
-      `📖 ${d.titulo || 'Devocional SOAP'} (${d.fecha})`,
-      citasTxt ? `\n[PASAJE]\n${citasTxt}` : '',
-      d.observacion ? `\n[OBSERVACIÓN]\n${d.observacion}` : '',
-      defsTxt ? `\n[DEFINICIONES]\n${defsTxt}` : '',
-      d.aplicacion ? `\n[APLICACIÓN]\n${d.aplicacion}` : '',
-      d.oracion ? `\n[ORACIÓN]\n${d.oracion}` : ''
+      d.titulo ? `${d.titulo}${d.fecha ? ` (${d.fecha})` : ''}` : '',
+      citasTxt,
+      d.observacion,
+      defsTxt,
+      d.aplicacion,
+      d.oracion
     ]
       .filter(Boolean)
-      .join('\n');
+      .join('\n\n');
   }
 
   dom.exportBtn?.addEventListener('click', async () => {
