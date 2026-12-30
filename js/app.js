@@ -1309,9 +1309,6 @@ function switchView(viewName) {
   if (viewName === 'teachings') {
     renderTeachingsView();
   }
-  if (viewName === 'prayers') {
-    renderPrayersList();
-  }
 }
 
 /* ---------- MODALS ---------- */

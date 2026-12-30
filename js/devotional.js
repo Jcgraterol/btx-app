@@ -830,7 +830,18 @@ export function initDevotionalModule(deps) {
   function renderSavedDevotionals() {
     if (!dom.savedContainer) return;
     dom.savedContainer.innerHTML = '';
-    if (!savedList.length) return;
+    if (!savedList.length) {
+      dom.savedContainer.innerHTML = `
+        <div class="empty-state">
+          <p style="margin:0 0 8px">Aún no tienes devocionales guardados.</p>
+          <button type="button" class="btn-primary" id="btn-empty-create-devotional">Crear mi primer devocional</button>
+        </div>
+      `;
+      document.getElementById('btn-empty-create-devotional')?.addEventListener('click', () => {
+        document.querySelector('[data-prayer-tab="create"]')?.click();
+      });
+      return;
+    }
 
     const heading = document.createElement('h3');
     heading.className = 'section-heading';
