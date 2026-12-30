@@ -41,6 +41,25 @@ const CATALOG_CACHE_KEY = 'btx_biblia_catalog_v1';
 const STRONG_FAVS_KEY = 'btx_strong_favs_v1';
 const STRONG_RECENT_KEY = 'btx_strong_recent_v1';
 const PRAYERS_KEY = 'btx_prayers_v1';
+const HIGHLIGHTS_KEY = 'btx_verse_highlights_v1';
+
+function loadHighlights() {
+  try {
+    const raw = localStorage.getItem(HIGHLIGHTS_KEY);
+    const obj = raw ? JSON.parse(raw) : {};
+    return new Map(Object.entries(obj || {}));
+  } catch {
+    return new Map();
+  }
+}
+
+function saveHighlights() {
+  try {
+    localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify(Object.fromEntries(state.highlights)));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const PRAYER_TEMPLATES = {
   gracias: {
@@ -112,6 +131,7 @@ const state = {
   versions: [...DEFAULT_VERSIONS],
   offlineMap: new Map(),
   bookmarks: new Map(),
+  highlights: loadHighlights(),
   activeChapterA: [],
   activeChapterB: [],
   activeChapterBError: '',
@@ -680,6 +700,10 @@ function renderChapterVerses() {
       if (state.bookmarks.has(bookmarkKey(book, chapter, v.verse))) {
         row.classList.add('bookmarked');
       }
+      const hlColor = state.highlights.get(bookmarkKey(book, chapter, v.verse));
+      if (hlColor) {
+        row.classList.add(`hl-${hlColor}`);
+      }
 
       const num = document.createElement('span');
       num.className = 'verse-num';
@@ -770,6 +794,10 @@ function renderChapterVerses() {
       card.dataset.verse = String(vNum);
       if (state.bookmarks.has(bookmarkKey(book, chapter, vNum))) {
         card.classList.add('bookmarked');
+      }
+      const hlColor = state.highlights.get(bookmarkKey(book, chapter, vNum));
+      if (hlColor) {
+        card.classList.add(`hl-${hlColor}`);
       }
 
       const head = document.createElement('div');
@@ -1617,6 +1645,7 @@ async function openVerseActionModal(verseNum, initialTab = 'simple') {
   const key = bookmarkKey(book, chapter, verseNum);
   const isSaved = state.bookmarks.has(key);
   el['btn-verse-bookmark'].textContent = isSaved ? '🗑️ Quitar guardado' : '🔖 Guardar';
+  updateHighlightPaletteUI(key);
 
   // Populate 3 contextual tabs: En simple, Palabras clave, Estudio
   const vKey = `${book}:${chapter}:${verseNum}`;
@@ -1730,6 +1759,31 @@ async function openVerseActionModal(verseNum, initialTab = 'simple') {
 
   switchVerseSheetTab(initialTab);
   openModal('modal-verse');
+}
+
+function updateHighlightPaletteUI(verseKey) {
+  const activeColor = state.highlights.get(verseKey) || '';
+  document.querySelectorAll('#verse-highlight-palette [data-hl-color]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.hlColor === activeColor);
+  });
+  document.getElementById('btn-verse-hl-clear')?.classList.toggle('hidden', !activeColor);
+}
+
+function setVerseHighlight(color) {
+  const sel = state.selectedVerseAction;
+  if (!sel) return;
+  const key = bookmarkKey(sel.book, sel.chapter, sel.verse);
+  const prev = state.highlights.get(key);
+  if (!color || prev === color) {
+    state.highlights.delete(key);
+    showToast('Resaltado quitado');
+  } else {
+    state.highlights.set(key, color);
+    showToast('Versículo resaltado');
+  }
+  saveHighlights();
+  updateHighlightPaletteUI(key);
+  renderChapterVerses();
 }
 
 function switchVerseSheetTab(tabName) {
@@ -3036,6 +3090,10 @@ function bindEvents() {
   el['verse-sheet-tabs']?.querySelectorAll('[data-verse-tab]').forEach((btn) => {
     btn.addEventListener('click', () => switchVerseSheetTab(btn.dataset.verseTab));
   });
+  document.querySelectorAll('#verse-highlight-palette [data-hl-color]').forEach((btn) => {
+    btn.addEventListener('click', () => setVerseHighlight(btn.dataset.hlColor));
+  });
+  document.getElementById('btn-verse-hl-clear')?.addEventListener('click', () => setVerseHighlight(''));
 
   // Compare layout & toggles
   el['btn-layout-stacked'].addEventListener('click', () => {

@@ -2767,3 +2767,54 @@ html[data-mode="easy"] .nav-chap-btn {
   font-size: 0.86rem;
   line-height: 1.45;
 }
+
+/* ---------- 7-COLOR VERSE HIGHLIGHTERS ---------- */
+.verse-highlight-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.85rem;
+}
+
+.highlight-palette {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hl-swatch {
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hl-swatch:hover {
+  transform: scale(1.1);
+}
+
+.hl-swatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--accent, #60a5fa);
+  transform: scale(1.12);
+}
+
+.hl-swatch-yellow { background: #facc15; }
+.hl-swatch-green  { background: #4ade80; }
+.hl-swatch-blue   { background: #60a5fa; }
+.hl-swatch-pink   { background: #f472b6; }
+.hl-swatch-purple { background: #c084fc; }
+.hl-swatch-orange { background: #fb923c; }
+.hl-swatch-teal   { background: #2dd4bf; }
+
+.verse-row.hl-yellow, .compare-card.hl-yellow { background: rgba(250, 204, 21, 0.16); border-left: 3px solid #facc15; border-radius: 8px; }
+.verse-row.hl-green,  .compare-card.hl-green  { background: rgba(74, 222, 128, 0.15); border-left: 3px solid #4ade80; border-radius: 8px; }
+.verse-row.hl-blue,   .compare-card.hl-blue   { background: rgba(96, 165, 250, 0.16); border-left: 3px solid #60a5fa; border-radius: 8px; }
+.verse-row.hl-pink,   .compare-card.hl-pink   { background: rgba(244, 114, 182, 0.16); border-left: 3px solid #f472b6; border-radius: 8px; }
+.verse-row.hl-purple, .compare-card.hl-purple { background: rgba(192, 132, 252, 0.16); border-left: 3px solid #c084fc; border-radius: 8px; }
+.verse-row.hl-orange, .compare-card.hl-orange { background: rgba(251, 146, 60, 0.16); border-left: 3px solid #fb923c; border-radius: 8px; }
+.verse-row.hl-teal,   .compare-card.hl-teal   { background: rgba(45, 212, 191, 0.15); border-left: 3px solid #2dd4bf; border-radius: 8px; }
