@@ -1,0 +1,96 @@
+{
+  "JHN.3.16": [
+    {
+      "target": "ROM.5.8",
+      "type": "tema",
+      "note": "El amor de Dios demostrado en la entrega de Cristo"
+    },
+    {
+      "target": "1JN.4.9",
+      "type": "paralelo",
+      "note": "Dios envió a su Hijo unigénito para darnos vida"
+    },
+    {
+      "target": "JHN.1.14",
+      "type": "tema",
+      "note": "El Verbo hecho carne, lleno de gracia y de verdad"
+    }
+  ],
+  "ROM.5.8": [
+    {
+      "target": "JHN.3.16",
+      "type": "tema",
+      "note": "Amor de Dios por el mundo"
+    },
+    {
+      "target": "1JN.4.10",
+      "type": "paralelo",
+      "note": "Él nos amó primero y envió a su Hijo en propiciación"
+    }
+  ],
+  "1JN.4.9": [
+    {
+      "target": "JHN.3.16",
+      "type": "paralelo",
+      "note": "Vida eterna por medio de su Hijo unigénito"
+    },
+    {
+      "target": "ROM.8.32",
+      "type": "tema",
+      "note": "No escatimó ni a su propio Hijo"
+    }
+  ],
+  "GEN.2.24": [
+    {
+      "target": "MAT.19.5",
+      "type": "cita",
+      "note": "Jesús cita este versículo sobre el matrimonio"
+    },
+    {
+      "target": "EPH.5.31",
+      "type": "cita",
+      "note": "Pablo aplica esta unión como figura de Cristo y la iglesia"
+    },
+    {
+      "target": "ECC.4.12",
+      "type": "tema",
+      "note": "Unidad y fortaleza mutua"
+    }
+  ],
+  "PSA.23.1": [
+    {
+      "target": "JHN.10.11",
+      "type": "paralelo",
+      "note": "Jesús se presenta como el buen pastor"
+    },
+    {
+      "target": "ISA.40.11",
+      "type": "profecia",
+      "note": "Como pastor apacentará su rebaño"
+    }
+  ],
+  "PHP.4.13": [
+    {
+      "target": "2CO.12.9",
+      "type": "tema",
+      "note": "El poder de Cristo se perfecciona en la debilidad"
+    },
+    {
+      "target": "ISA.41.10",
+      "type": "paralelo",
+      "note": "Promesa de fortaleza y compañía de Dios"
+    }
+  ],
+  "ISA.41.10": [
+    {
+      "target": "JOS.1.9",
+      "type": "paralelo",
+      "note": "Esfuérzate y sé valiente; no temas"
+    },
+    {
+      "target": "PHP.4.13",
+      "type": "tema",
+      "note": "Fortaleza en Cristo"
+    }
+  ]
+}

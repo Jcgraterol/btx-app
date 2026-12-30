@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biblia-pwa-v10';
+const CACHE_NAME = 'biblia-pwa-v11';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './manifest.json',
   './data/beginner-content.json',
   './data/teachings.json',
+  './data/cross-references.json',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/icon-maskable-512.png',

@@ -2696,3 +2696,74 @@ html[data-mode="easy"] .nav-chap-btn {
     display: none;
   }
 }
+
+/* ---------- RV1960 CROSS-REFERENCES ---------- */
+.verse-xref-badge {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  background: rgba(96, 165, 250, 0.12);
+  color: var(--accent, #60a5fa);
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: super;
+  cursor: pointer;
+}
+
+.crossref-back-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  background: rgba(96, 165, 250, 0.08);
+}
+
+.xref-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.xref-preview-card {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.xref-preview-card:hover {
+  border-color: var(--accent, #60a5fa);
+}
+
+.xref-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--accent, #60a5fa);
+}
+
+.xref-preview-text {
+  font-size: 0.86rem;
+  line-height: 1.45;
+}

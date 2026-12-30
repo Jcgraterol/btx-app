@@ -35,6 +35,8 @@ export function initDevotionalModule(deps) {
     stripStrongAndHtml,
     getChapter,
     searchStrongDictionary,
+    getCrossReferencesForVerse,
+    parseOsisRef,
     getState,
     showToast,
     escapeHtml,
@@ -219,11 +221,28 @@ export function initDevotionalModule(deps) {
       const card = document.createElement('div');
       card.className = 'soap-cita-card';
 
+      // Collect cross-references for all verses in this citation
+      const xrefs = [];
+      if (getCrossReferencesForVerse && parseOsisRef) {
+        const vStart = Number(cita.verseStart || 1);
+        const vEnd = Number(cita.verseEnd || vStart);
+        const seenTargets = new Set();
+        for (let v = vStart; v <= vEnd; v++) {
+          for (const xr of getCrossReferencesForVerse(cita.book, cita.chapter, v)) {
+            if (!seenTargets.has(xr.target)) {
+              seenTargets.add(xr.target);
+              xrefs.push(xr);
+            }
+          }
+        }
+      }
+
       const head = document.createElement('div');
       head.className = 'soap-cita-head';
       head.innerHTML = `
         <strong>${escapeHtml(cita.ref)} <span class="badge">${escapeHtml(cita.version)}</span></strong>
         <div class="soap-cita-actions">
+          ${xrefs.length > 0 ? `<button type="button" class="chip" data-act="xrefs">🔗 Ref. cruzadas (${xrefs.length})</button>` : ''}
           <button type="button" class="chip" data-act="compare">Comparar versión</button>
           <button type="button" class="chip" data-act="open-reader" title="Abrir en el lector">📖</button>
           <button type="button" class="chip chip-danger" data-act="remove" title="Quitar pasaje">✕</button>
@@ -290,7 +309,73 @@ export function initDevotionalModule(deps) {
         renderCitas();
       });
 
-      card.append(head, textEl, compareWrap);
+      const xrefsWrap = document.createElement('div');
+      xrefsWrap.className = 'soap-compare-box hidden';
+
+      if (xrefs.length > 0) {
+        let xrefsLoaded = false;
+        const loadXrefs = () => {
+          if (xrefsLoaded) return;
+          xrefsLoaded = true;
+          xrefsWrap.innerHTML = '';
+          const list = document.createElement('div');
+          list.className = 'xref-preview-list';
+
+          for (const xr of xrefs) {
+            const target = parseOsisRef(xr.target);
+            if (!target) continue;
+            const targetRefLabel = `${target.book.nameEs} ${target.chapter}:${target.verse}`;
+            const item = document.createElement('div');
+            item.className = 'xref-preview-card';
+            item.innerHTML = `
+              <div class="xref-preview-head">
+                <strong>${escapeHtml(targetRefLabel)}</strong>
+                ${xr.type ? `<span class="badge">${escapeHtml(xr.type)}</span>` : ''}
+              </div>
+              ${xr.note ? `<div class="xref-preview-note muted small">${escapeHtml(xr.note)}</div>` : ''}
+              <div class="xref-preview-text muted small">Cargando texto en RV1960...</div>
+              <div style="display:flex;gap:6px;margin-top:4px">
+                <button type="button" class="chip" data-xact="add">＋ Agregar al pasaje</button>
+                <button type="button" class="chip" data-xact="go">📖 Ir al lector</button>
+              </div>
+            `;
+
+            item.querySelector('[data-xact="add"]')?.addEventListener('click', () => {
+              addCitationFromString(targetRefLabel);
+            });
+            item.querySelector('[data-xact="go"]')?.addEventListener('click', () => {
+              goToLocation(target.book.id, target.chapter, target.verse);
+            });
+
+            list.appendChild(item);
+
+            getChapter('RV1960', target.book.id, target.chapter)
+              .then((ch) => {
+                const vFound = ch?.verses?.find((v) => Number(v.verse) === target.verse);
+                const txtEl = item.querySelector('.xref-preview-text');
+                if (txtEl) {
+                  txtEl.textContent = vFound
+                    ? stripStrongAndHtml(vFound.text)
+                    : 'Texto no disponible sin conexión.';
+                  txtEl.classList.remove('muted');
+                }
+              })
+              .catch(() => {
+                const txtEl = item.querySelector('.xref-preview-text');
+                if (txtEl) txtEl.textContent = 'Vista previa disponible al conectar o descargar RV1960.';
+              });
+          }
+          xrefsWrap.appendChild(list);
+        };
+
+        head.querySelector('[data-act="xrefs"]')?.addEventListener('click', () => {
+          const willOpen = xrefsWrap.classList.contains('hidden');
+          xrefsWrap.classList.toggle('hidden', !willOpen);
+          if (willOpen) loadXrefs();
+        });
+      }
+
+      card.append(head, textEl, compareWrap, xrefsWrap);
       dom.citasContainer.appendChild(card);
     });
 

@@ -90,7 +90,7 @@ function savePrayers() {
 const defaultPrefs = {
   book: 50,
   chapter: 4,
-  versionA: 'BTX3',
+  versionA: 'RV1960',
   versionB: 'HEB',
   compareMode: false,
   compareLayout: 'stacked',
@@ -103,7 +103,7 @@ const defaultPrefs = {
   showStrongsInline: true,
   translitStyle: 'es',
   interlinearMode: 'cards',
-  concordanceVersion: 'BTX3'
+  concordanceVersion: 'RV1960'
 };
 
 const state = {
@@ -126,6 +126,8 @@ const state = {
   deferredInstallPrompt: null,
   downloadingSet: new Set(),
   beginnerData: null,
+  crossRefsData: null,
+  crossRefHistory: [],
   teachingsData: null,
   teachingCategory: 'Todas',
   selectedTeaching: null,
@@ -733,6 +735,21 @@ function renderChapterVerses() {
           txt.textContent = plain;
         }
         row.append(num, txt);
+        if (versionA === 'RV1960') {
+          const xrefs = getCrossReferencesForVerse(book, chapter, v.verse);
+          if (xrefs.length > 0) {
+            const xBtn = document.createElement('button');
+            xBtn.type = 'button';
+            xBtn.className = 'verse-xref-badge';
+            xBtn.title = `Ver ${xrefs.length} referencias cruzadas`;
+            xBtn.textContent = `🔗${xrefs.length}`;
+            xBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openVerseActionModal(v.verse, 'study');
+            });
+            row.appendChild(xBtn);
+          }
+        }
       }
 
       row.addEventListener('click', () => openVerseActionModal(v.verse));
@@ -1473,7 +1490,77 @@ function renderVersionPickerList() {
   }
 }
 
-async function openVerseActionModal(verseNum) {
+const BOOK_ID_TO_OSIS = {
+  1: 'GEN', 2: 'EXO', 3: 'LEV', 4: 'NUM', 5: 'DEU', 6: 'JOS', 7: 'JDG', 8: 'RUT',
+  9: '1SA', 10: '2SA', 11: '1KI', 12: '2KI', 13: '1CH', 14: '2CH', 15: 'EZR', 16: 'NEH',
+  17: 'EST', 18: 'JOB', 19: 'PSA', 20: 'PRO', 21: 'ECC', 22: 'SNG', 23: 'ISA', 24: 'JER',
+  25: 'LAM', 26: 'EZK', 27: 'DAN', 28: 'HOS', 29: 'JOL', 30: 'AMO', 31: 'OBA', 32: 'JON',
+  33: 'MIC', 34: 'NAM', 35: 'HAB', 36: 'ZEP', 37: 'HAG', 38: 'ZEC', 39: 'MAL', 40: 'MAT',
+  41: 'MRK', 42: 'LUK', 43: 'JHN', 44: 'ACT', 45: 'ROM', 46: '1CO', 47: '2CO', 48: 'GAL',
+  49: 'EPH', 50: 'PHP', 51: 'COL', 52: '1TH', 53: '2TH', 54: '1TI', 55: '2TI', 56: 'TIT',
+  57: 'PHM', 58: 'HEB', 59: 'JAS', 60: '1PE', 61: '2PE', 62: '1JN', 63: '2JN', 64: '3JN',
+  65: 'JUD', 66: 'REV'
+};
+
+const OSIS_TO_BOOK_ID = Object.fromEntries(
+  Object.entries(BOOK_ID_TO_OSIS).map(([id, code]) => [code, Number(id)])
+);
+
+async function loadCrossReferencesData() {
+  if (state.crossRefsData) return state.crossRefsData;
+  try {
+    const res = await fetch('./data/cross-references.json');
+    if (res.ok) {
+      state.crossRefsData = await res.json();
+    }
+  } catch {
+    state.crossRefsData = null;
+  }
+  return state.crossRefsData;
+}
+
+function getCrossReferencesForVerse(bookId, chapter, verse) {
+  const osis = BOOK_ID_TO_OSIS[Number(bookId)];
+  if (!osis || !state.crossRefsData) return [];
+  return state.crossRefsData[`${osis}.${Number(chapter)}.${Number(verse)}`] || [];
+}
+
+function parseOsisRef(osisRef) {
+  const parts = String(osisRef || '').split('.');
+  if (parts.length < 3) return null;
+  const bookId = OSIS_TO_BOOK_ID[parts[0]];
+  const chapter = Number(parts[1]);
+  const verse = Number(parts[2]);
+  if (!bookId || !chapter || !verse) return null;
+  return { book: getBookById(bookId), chapter, verse };
+}
+
+function updateCrossRefBackBar() {
+  const bar = document.getElementById('crossref-back-bar');
+  const label = document.getElementById('crossref-back-label');
+  if (!bar) return;
+  const last = state.crossRefHistory[state.crossRefHistory.length - 1];
+  if (!last) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  if (label) label.textContent = `Desde ${last.label}`;
+}
+
+function navigateToCrossReference(targetBookId, targetChapter, targetVerse, originVerse) {
+  const originBook = getBookById(state.prefs.book);
+  state.crossRefHistory.push({
+    book: state.prefs.book,
+    chapter: state.prefs.chapter,
+    verse: originVerse,
+    label: `${originBook.nameEs} ${state.prefs.chapter}:${originVerse}`
+  });
+  updateCrossRefBackBar();
+  goToLocation(targetBookId, targetChapter, targetVerse);
+}
+
+async function openVerseActionModal(verseNum, initialTab = 'simple') {
   const { book, chapter, versionA, compareMode, showTranslit, translitStyle } = state.prefs;
   const bookObj = getBookById(book);
   const vA = state.activeChapterA.find((x) => x.verse === verseNum);
@@ -1570,7 +1657,54 @@ async function openVerseActionModal(verseNum) {
 
   if (el['verse-study-refs']) {
     el['verse-study-refs'].innerHTML = '';
-    if (note?.refs?.length) {
+    const xrefs = getCrossReferencesForVerse(book, chapter, verseNum);
+    if (xrefs.length > 0) {
+      const lbl = document.createElement('div');
+      lbl.className = 'verse-refs-label';
+      lbl.textContent = `Referencias cruzadas (${versionA}):`;
+      const list = document.createElement('div');
+      list.className = 'xref-preview-list';
+
+      for (const xr of xrefs) {
+        const target = parseOsisRef(xr.target);
+        if (!target) continue;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'xref-preview-card';
+        const targetRefLabel = `${target.book.nameEs} ${target.chapter}:${target.verse}`;
+        const typeBadge = xr.type ? `<span class="badge">${escapeHtml(xr.type)}</span>` : '';
+        card.innerHTML = `
+          <div class="xref-preview-head">
+            <strong>${escapeHtml(targetRefLabel)}</strong>
+            ${typeBadge}
+          </div>
+          ${xr.note ? `<div class="xref-preview-note muted small">${escapeHtml(xr.note)}</div>` : ''}
+          <div class="xref-preview-text muted small">Cargando texto en RV1960...</div>
+        `;
+        card.addEventListener('click', () => {
+          closeModal('modal-verse');
+          navigateToCrossReference(target.book.id, target.chapter, target.verse, verseNum);
+        });
+        list.appendChild(card);
+
+        getChapter('RV1960', target.book.id, target.chapter)
+          .then((ch) => {
+            const vFound = ch?.verses?.find((v) => Number(v.verse) === target.verse);
+            const txtEl = card.querySelector('.xref-preview-text');
+            if (txtEl) {
+              txtEl.textContent = vFound
+                ? stripStrongAndHtml(vFound.text)
+                : 'Texto no disponible sin conexión.';
+              txtEl.classList.remove('muted');
+            }
+          })
+          .catch(() => {
+            const txtEl = card.querySelector('.xref-preview-text');
+            if (txtEl) txtEl.textContent = 'Vista previa disponible al conectar o descargar RV1960.';
+          });
+      }
+      el['verse-study-refs'].append(lbl, list);
+    } else if (note?.refs?.length) {
       const lbl = document.createElement('div');
       lbl.className = 'verse-refs-label';
       lbl.textContent = 'Referencias relacionadas:';
@@ -1585,7 +1719,7 @@ async function openVerseActionModal(verseNum) {
         if (parsed) {
           chip.addEventListener('click', () => {
             closeModal('modal-verse');
-            goToLocation(parsed.book.id, parsed.chapter, parsed.verse);
+            navigateToCrossReference(parsed.book.id, parsed.chapter, parsed.verse, verseNum);
           });
         }
         row.appendChild(chip);
@@ -1594,7 +1728,7 @@ async function openVerseActionModal(verseNum) {
     }
   }
 
-  switchVerseSheetTab('simple');
+  switchVerseSheetTab(initialTab);
   openModal('modal-verse');
 }
 
@@ -2085,8 +2219,8 @@ function renderStrongModalBody(entry, requestedId) {
     opt.textContent = `${v.short_name}${isOff}`;
     verSelect.appendChild(opt);
   }
-  const preferredVer = state.prefs.concordanceVersion || 'BTX3';
-  verSelect.value = validVersions.some((v) => v.short_name === preferredVer) ? preferredVer : 'BTX3';
+  const preferredVer = state.prefs.concordanceVersion || 'RV1960';
+  verSelect.value = validVersions.some((v) => v.short_name === preferredVer) ? preferredVer : 'RV1960';
 
   const occBtn = document.createElement('button');
   occBtn.type = 'button';
@@ -2102,7 +2236,7 @@ function renderStrongModalBody(entry, requestedId) {
   occStatus.textContent = 'Elige una versión y toca "Buscar" para ver todas las ocurrencias de esta raíz.';
 
   const loadOccurrences = async () => {
-    const selectedVer = verSelect.value || 'BTX3';
+    const selectedVer = verSelect.value || 'RV1960';
     const selectedMeta = state.versions.find((v) => v.short_name === selectedVer) || null;
     occBtn.disabled = true;
     occBtn.textContent = 'Buscando...';
@@ -2462,7 +2596,7 @@ async function handleSearchSubmit(event) {
     el['search-results'].appendChild(jumpCard);
   }
 
-  await loadBeginnerData();
+  await Promise.all([loadBeginnerData(), loadCrossReferencesData()]);
   const topicMatches = findBeginnerTopicMatches(query);
   let topicVerseCount = 0;
 
@@ -2875,6 +3009,13 @@ function bindEvents() {
     savePrefs();
     applyAppearance();
     loadCurrentChapter();
+  });
+  document.getElementById('btn-crossref-back')?.addEventListener('click', () => {
+    const prev = state.crossRefHistory.pop();
+    updateCrossRefBackBar();
+    if (prev) {
+      goToLocation(prev.book, prev.chapter, prev.verse);
+    }
   });
   el['btn-settings'].addEventListener('click', () => openModal('modal-settings'));
   el['btn-reading-mode']?.addEventListener('click', () => {
@@ -3460,15 +3601,15 @@ async function syncCatalogInBackground(force = false) {
 let devotionalApi = null;
 
 async function init() {
-  if (state.prefs.versionA === 'NVI') state.prefs.versionA = 'BTX3';
+  if (state.prefs.versionA === 'NVI') state.prefs.versionA = 'RV1960';
   if (state.prefs.versionB === 'NVI') state.prefs.versionB = 'HEB';
-  if (state.prefs.concordanceVersion === 'NVI') state.prefs.concordanceVersion = 'BTX3';
+  if (state.prefs.concordanceVersion === 'NVI') state.prefs.concordanceVersion = 'RV1960';
   cacheDom();
   loadCachedCatalog();
   applyAppearance();
   updateNetworkBanner();
   bindEvents();
-  await loadBeginnerData();
+  await Promise.all([loadBeginnerData(), loadCrossReferencesData()]);
   devotionalApi = initDevotionalModule({
     BIBLE_BOOKS,
     getBookById,
@@ -3476,6 +3617,8 @@ async function init() {
     stripStrongAndHtml,
     getChapter,
     searchStrongDictionary,
+    getCrossReferencesForVerse,
+    parseOsisRef,
     getState: () => state,
     showToast,
     escapeHtml,
