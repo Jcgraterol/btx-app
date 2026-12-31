@@ -41,6 +41,10 @@ export async function getCurrentUserAndProfile() {
     profile = created;
   }
 
+  if (profile && profile.rol) {
+    profile.rol = String(profile.rol).trim().toLowerCase();
+  }
+
   return {
     user,
     profile: profile || {

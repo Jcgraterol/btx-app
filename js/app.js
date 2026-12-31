@@ -3285,7 +3285,17 @@ function bindEvents() {
   });
 
   // Top bar
-  document.getElementById('btn-top-auth')?.addEventListener('click', () => openModal('modal-auth'));
+  document.getElementById('btn-top-auth')?.addEventListener('click', async () => {
+    openModal('modal-auth');
+    try {
+      const { user, profile } = await getCurrentUserAndProfile();
+      state.currentUser = user;
+      state.currentProfile = profile;
+      updateAuthUI();
+    } catch {
+      // ignore offline
+    }
+  });
   document.getElementById('btn-toggle-auth-pass')?.addEventListener('click', () => {
     const inp = document.getElementById('auth-password');
     const btn = document.getElementById('btn-toggle-auth-pass');
