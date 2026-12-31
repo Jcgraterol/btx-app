@@ -132,6 +132,7 @@ const state = {
   offlineMap: new Map(),
   bookmarks: new Map(),
   highlights: loadHighlights(),
+  highlightFilter: 'all',
   activeChapterA: [],
   activeChapterB: [],
   activeChapterBError: '',
@@ -1315,6 +1316,7 @@ function switchView(viewName) {
   }
   if (viewName === 'library') {
     renderVersionsManager();
+    renderHighlightsList();
     renderBookmarksList();
     refreshStrongsOfflineStatus();
   }
@@ -1771,6 +1773,84 @@ async function openVerseActionModal(verseNum, initialTab = 'simple') {
 
   switchVerseSheetTab(initialTab);
   openModal('modal-verse');
+}
+
+const HL_LABELS = {
+  yellow: '🟡 Amarillo',
+  green: '🟢 Verde',
+  blue: '🔵 Azul',
+  pink: '🩷 Rosa',
+  purple: '🟣 Morado',
+  orange: '🟠 Naranja',
+  teal: '🩵 Turquesa'
+};
+
+function renderHighlightsList() {
+  const list = document.getElementById('highlights-list');
+  if (!list) return;
+
+  document.querySelectorAll('#highlights-filter-row [data-hl-filter]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.hlFilter === state.highlightFilter);
+  });
+
+  const entries = Array.from(state.highlights.entries())
+    .map(([key, color]) => {
+      const [bookStr, chapStr, verseStr] = key.split(':');
+      return { key, color, book: Number(bookStr), chapter: Number(chapStr), verse: Number(verseStr) };
+    })
+    .filter((item) => item.book && item.chapter && item.verse)
+    .filter((item) => state.highlightFilter === 'all' || item.color === state.highlightFilter);
+
+  list.innerHTML = '';
+  if (!entries.length) {
+    list.innerHTML = `<div class="empty-state">No tienes versículos resaltados${state.highlightFilter !== 'all' ? ` en ${HL_LABELS[state.highlightFilter] || state.highlightFilter}` : ''}.</div>`;
+    return;
+  }
+
+  for (const item of entries) {
+    const bObj = getBookById(item.book);
+    const refLabel = `${bObj.nameEs} ${item.chapter}:${item.verse}`;
+    const card = document.createElement('div');
+    card.className = `bookmark-card hl-${item.color}`;
+    card.innerHTML = `
+      <div class="bookmark-card-head">
+        <strong>${escapeHtml(refLabel)}</strong>
+        <span class="badge">${escapeHtml(HL_LABELS[item.color] || item.color)}</span>
+      </div>
+      <p class="bookmark-card-text muted small">Cargando texto...</p>
+      <div style="display:flex;gap:6px;margin-top:4px">
+        <button type="button" class="chip" data-act="go">📖 Ir al versículo</button>
+        <button type="button" class="chip chip-danger" data-act="remove">✕ Quitar</button>
+      </div>
+    `;
+
+    card.querySelector('[data-act="go"]')?.addEventListener('click', () => {
+      goToLocation(item.book, item.chapter, item.verse);
+    });
+    card.querySelector('[data-act="remove"]')?.addEventListener('click', () => {
+      state.highlights.delete(item.key);
+      saveHighlights();
+      renderHighlightsList();
+      renderChapterVerses();
+      showToast('Resaltado quitado');
+    });
+
+    list.appendChild(card);
+
+    getChapter(state.prefs.versionA || 'RV1960', item.book, item.chapter)
+      .then((ch) => {
+        const found = ch?.verses?.find((v) => Number(v.verse) === item.verse);
+        const txtEl = card.querySelector('.bookmark-card-text');
+        if (txtEl) {
+          txtEl.textContent = found ? stripStrongAndHtml(found.text) : '';
+          txtEl.classList.remove('muted');
+        }
+      })
+      .catch(() => {
+        const txtEl = card.querySelector('.bookmark-card-text');
+        if (txtEl) txtEl.textContent = '';
+      });
+  }
 }
 
 function updateHighlightPaletteUI(verseKey) {
@@ -3106,6 +3186,12 @@ function bindEvents() {
     btn.addEventListener('click', () => setVerseHighlight(btn.dataset.hlColor));
   });
   document.getElementById('btn-verse-hl-clear')?.addEventListener('click', () => setVerseHighlight(''));
+  document.querySelectorAll('#highlights-filter-row [data-hl-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.highlightFilter = btn.dataset.hlFilter;
+      renderHighlightsList();
+    });
+  });
 
   // Compare layout & toggles
   el['btn-layout-stacked'].addEventListener('click', () => {
