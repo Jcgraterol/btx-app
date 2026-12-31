@@ -147,6 +147,7 @@ const state = {
   deferredInstallPrompt: null,
   downloadingSet: new Set(),
   beginnerData: null,
+  bookIntrosData: null,
   crossRefsData: null,
   crossRefHistory: [],
   teachingsData: null,
@@ -653,6 +654,52 @@ async function loadCurrentChapter() {
   }
 }
 
+async function loadBookIntrosData() {
+  if (state.bookIntrosData) return state.bookIntrosData;
+  try {
+    const res = await fetch('./data/book-intros.json');
+    if (res.ok) {
+      state.bookIntrosData = await res.json();
+    }
+  } catch {
+    state.bookIntrosData = null;
+  }
+  return state.bookIntrosData;
+}
+
+function renderBookIntroCard(book, chapter) {
+  const card = document.getElementById('book-intro-card');
+  if (!card) return;
+  const intro = state.bookIntrosData?.[String(book)];
+  if (Number(chapter) !== 1 || !intro) {
+    card.classList.add('hidden');
+    card.innerHTML = '';
+    return;
+  }
+
+  const bookObj = getBookById(book);
+  const themesHtml = (intro.themes || [])
+    .map((t) => `<span class="badge">${escapeHtml(t)}</span>`)
+    .join('');
+
+  card.innerHTML = `
+    <details class="book-intro-details" open>
+      <summary class="book-intro-summary">
+        <span>📘 Ficha rápida de ${escapeHtml(bookObj.nameEs)}</span>
+        <span class="muted small">Autor, fecha y propósito ▾</span>
+      </summary>
+      <div class="book-intro-grid">
+        <div><strong>Autor tradicional:</strong> ${escapeHtml(intro.author)}</div>
+        <div><strong>Fecha aprox.:</strong> ${escapeHtml(intro.date)}</div>
+        <div><strong>Propósito:</strong> ${escapeHtml(intro.purpose)}</div>
+        <div><strong>Estructura:</strong> ${escapeHtml(intro.structure)}</div>
+        ${themesHtml ? `<div class="book-intro-themes"><strong>Temas:</strong> ${themesHtml}</div>` : ''}
+      </div>
+    </details>
+  `;
+  card.classList.remove('hidden');
+}
+
 function renderChapterSummary(book, chapter) {
   const box = el['chapter-summary-box'];
   const txt = el['chapter-summary-text'];
@@ -673,6 +720,7 @@ function renderChapterVerses() {
   const isEasy = readingMode === 'easy';
   const container = el['reader-container'];
   container.innerHTML = '';
+  renderBookIntroCard(book, chapter);
   renderChapterSummary(book, chapter);
 
   const hasAnyOrig =
@@ -2742,7 +2790,7 @@ async function handleSearchSubmit(event) {
     el['search-results'].appendChild(jumpCard);
   }
 
-  await Promise.all([loadBeginnerData(), loadCrossReferencesData()]);
+  await Promise.all([loadBeginnerData(), loadCrossReferencesData(), loadBookIntrosData()]);
   const topicMatches = findBeginnerTopicMatches(query);
   let topicVerseCount = 0;
 
@@ -3775,7 +3823,7 @@ async function init() {
   applyAppearance();
   updateNetworkBanner();
   bindEvents();
-  await Promise.all([loadBeginnerData(), loadCrossReferencesData()]);
+  await Promise.all([loadBeginnerData(), loadCrossReferencesData(), loadBookIntrosData()]);
   devotionalApi = initDevotionalModule({
     BIBLE_BOOKS,
     getBookById,
