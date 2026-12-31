@@ -50,6 +50,9 @@
         </button>
       </div>
       <div class="top-bar-right">
+        <button id="btn-top-auth" class="pill-btn" type="button" title="Cuenta de usuario" aria-label="Iniciar sesión o ver perfil">
+          <span id="label-top-auth">Entrar</span>
+        </button>
         <button id="btn-reading-mode" class="icon-btn icon-mode-btn" type="button" title="Modo Fácil (tocar para cambiar a Estudio)"
           aria-label="Cambiar entre Modo Fácil y Modo Estudio">
           <svg id="icon-mode-easy" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
@@ -104,11 +107,23 @@
             <blockquote id="daily-verse-text" class="daily-verse-text">
               Todo lo puedo en Cristo que me fortalece.
             </blockquote>
+            <p id="daily-verse-pastoral" class="daily-verse-pastoral hidden"></p>
             <div class="daily-verse-footer">
               <cite id="daily-verse-ref" class="daily-verse-ref">Filipenses 4:13</cite>
               <button id="btn-home-read-daily" class="chip active" type="button">Leer capítulo →</button>
             </div>
           </article>
+
+          <section id="apostle-panel-card" class="apostle-panel-card hidden" aria-label="Panel Pastoral">
+            <div class="apostle-panel-head">
+              <strong>🎙️ Panel Ministerial (Apóstoles)</strong>
+              <span id="apostle-role-badge" class="badge badge-accent">Apóstol</span>
+            </div>
+            <div class="apostle-panel-actions">
+              <button id="btn-open-apostle-verse" type="button" class="btn-outline-sm">✨ Versículo del día</button>
+              <button id="btn-open-apostle-teaching" type="button" class="btn-primary">📖 Publicar enseñanza</button>
+            </div>
+          </section>
 
           <section id="home-topics-section" class="home-topics-section" aria-label="Guías temáticas para empezar">
             <div class="home-topics-head">
@@ -514,11 +529,16 @@
           </div>
           <div class="segmented modal-mode-tabs" id="prayers-view-tabs" role="tablist" aria-label="Secciones de devocionales">
             <button type="button" class="seg-btn active" data-prayer-tab="list">Mis devocionales</button>
+            <button type="button" class="seg-btn" data-prayer-tab="church">De la iglesia</button>
             <button type="button" class="seg-btn" data-prayer-tab="create">Crear Devocional</button>
           </div>
 
           <div id="prayers-tab-list">
             <div id="soap-saved-list" class="prayers-list"></div>
+          </div>
+
+          <div id="prayers-tab-church" class="hidden">
+            <div id="church-devotionals-list" class="prayers-list"></div>
           </div>
 
           <div id="prayers-tab-create" class="hidden">
@@ -933,6 +953,96 @@
         <button id="btn-teaching-read-verse" type="button" class="btn-outline-sm">📖 Leer pasaje</button>
         <button id="btn-teaching-create-prayer" type="button" class="btn-primary">✍️ Crear oración</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AUTH (LOGIN / REGISTRO / GMAIL) -->
+  <div id="modal-auth" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Cuenta de usuario">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3 id="auth-modal-title">Tu Cuenta</h3>
+        <button class="icon-btn close-modal" data-close="modal-auth" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="auth-logged-out-view">
+        <button id="btn-auth-google" type="button" class="btn-outline-sm" style="width:100%;padding:10px;margin-bottom:12px;font-weight:700">
+          🔵 Continuar con Google (Gmail)
+        </button>
+        <div class="segmented modal-mode-tabs" id="auth-mode-tabs">
+          <button type="button" class="seg-btn active" data-auth-mode="login">Iniciar sesión</button>
+          <button type="button" class="seg-btn" data-auth-mode="register">Registrarse</button>
+        </div>
+        <form id="auth-form" class="prayer-form" style="margin-top:10px">
+          <label id="auth-name-field" class="form-field hidden">
+            <span>Nombre completo</span>
+            <input id="auth-name" type="text" class="modal-search" placeholder="Tu nombre y apellido" />
+          </label>
+          <label class="form-field">
+            <span>Correo electrónico</span>
+            <input id="auth-email" type="email" class="modal-search" placeholder="tucorreo@gmail.com" required />
+          </label>
+          <label class="form-field">
+            <span>Contraseña</span>
+            <input id="auth-password" type="password" class="modal-search" placeholder="Mínimo 6 caracteres" minlength="6" required />
+          </label>
+          <button id="btn-auth-submit" type="submit" class="btn-primary" style="width:100%">Entrar</button>
+        </form>
+      </div>
+      <div id="auth-logged-in-view" class="hidden">
+        <div class="verse-simple-box">
+          <strong id="auth-user-name" style="display:block;font-size:1.05rem"></strong>
+          <span id="auth-user-email" class="muted small" style="display:block;margin:2px 0 6px"></span>
+          <span id="auth-user-role" class="badge badge-accent">Miembro</span>
+        </div>
+        <button id="btn-auth-logout" type="button" class="btn-outline-sm" style="width:100%">Cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PANEL PASTORAL (APÓSTOLES) -->
+  <div id="modal-apostle" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Publicación ministerial">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3 id="apostle-modal-title">Publicar para la iglesia</h3>
+        <button class="icon-btn close-modal" data-close="modal-apostle" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="apostle-verse-form" class="prayer-form">
+        <label class="form-field">
+          <span>Cita bíblica (ej. Filipenses 4:13)</span>
+          <input id="apostle-verse-ref" type="text" class="modal-search" placeholder="Ej. Isaías 41:10" required />
+        </label>
+        <label class="form-field">
+          <span>Palabra o reflexión breve del día</span>
+          <textarea id="apostle-verse-msg" class="prayer-textarea" rows="3" placeholder="Lo que Dios ministró hoy para la iglesia..."></textarea>
+        </label>
+        <button type="submit" class="btn-primary" style="width:100%">Publicar Versículo del Día</button>
+      </form>
+      <form id="apostle-teaching-form" class="prayer-form hidden">
+        <label class="form-field">
+          <span>Categoría</span>
+          <select id="apostle-t-cat" class="compact-select">
+            <option value="Fe">Fe</option>
+            <option value="Oración">Oración</option>
+            <option value="Familia">Familia</option>
+            <option value="Vida diaria">Vida diaria</option>
+            <option value="Inicio">Inicio</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Título de la enseñanza</span>
+          <input id="apostle-t-title" type="text" class="modal-search" placeholder="Ej. Caminar en fe" required />
+        </label>
+        <label class="form-field">
+          <span>Cita base (opcional)</span>
+          <input id="apostle-t-ref" type="text" class="modal-search" placeholder="Ej. Hebreos 11:1" />
+        </label>
+        <label class="form-field">
+          <span>Contenido</span>
+          <textarea id="apostle-t-body" class="prayer-textarea" rows="5" placeholder="Escribe la enseñanza..." required></textarea>
+        </label>
+        <button type="submit" class="btn-primary" style="width:100%">Publicar Enseñanza</button>
+      </form>
     </div>
   </div>
 

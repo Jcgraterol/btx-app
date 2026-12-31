@@ -24,6 +24,20 @@ import {
 } from './api.js';
 import { cleanHebrewDisplay, hasHebrew, isHebrewVersion, transliterateHebrew } from './hebrew.js';
 import { initDevotionalModule } from './devotional.js';
+import {
+  supabase,
+  getCurrentUserAndProfile,
+  signInWithEmail,
+  signUpWithEmail,
+  signInWithGoogle,
+  signOutUser,
+  fetchLatestDailyVerse,
+  publishDailyVerse,
+  fetchRemoteTeachings,
+  publishTeaching,
+  fetchSharedDevotionals,
+  shareDevotionalToChurch
+} from './supabase.js';
 import { cleanGreekDisplay, hasGreek, isGreekVersion, transliterateGreek } from './greek.js';
 import {
   buildInterlinearRows,
@@ -155,6 +169,11 @@ const state = {
   selectedTeaching: null,
   prayers: loadPrayers(),
   prayerFilter: 'Todas',
+  currentUser: null,
+  currentProfile: null,
+  authMode: 'login',
+  remoteDailyVerse: null,
+  remoteTeachings: [],
   // Strong's & Interlinear state
   interlinearContext: null,
   interlinearBundle: null,
@@ -1036,13 +1055,32 @@ async function renderHomeView() {
 
   renderTopicCardsInto(el['home-topics-grid']);
 
-  const dv = getDailyVerse();
+  const dv = state.remoteDailyVerse
+    ? {
+        book: state.remoteDailyVerse.book,
+        chapter: state.remoteDailyVerse.chapter,
+        verse: state.remoteDailyVerse.verse,
+        ref: state.remoteDailyVerse.cita,
+        text: state.remoteDailyVerse.texto,
+        pastoral: state.remoteDailyVerse.mensaje_pastoral,
+        author: state.remoteDailyVerse.autor_nombre
+      }
+    : getDailyVerse();
   const textEl = document.getElementById('daily-verse-text');
   const refEl = document.getElementById('daily-verse-ref');
   const verEl = document.getElementById('daily-verse-version');
+  const pastoralEl = document.getElementById('daily-verse-pastoral');
   if (refEl) refEl.textContent = dv.ref;
   if (textEl) textEl.textContent = dv.text;
   if (verEl) verEl.textContent = state.prefs.versionA;
+  if (pastoralEl) {
+    if (dv.pastoral) {
+      pastoralEl.textContent = `“${dv.pastoral}” — ${dv.author || 'Ministerio'}`;
+      pastoralEl.classList.remove('hidden');
+    } else {
+      pastoralEl.classList.add('hidden');
+    }
+  }
 
   try {
     const data = await getChapter(state.prefs.versionA, dv.book, dv.chapter);
@@ -1090,7 +1128,23 @@ async function renderTeachingsView() {
     tabsEl.appendChild(btn);
   }
 
-  const all = data?.teachings || [];
+  const all = [
+    ...(state.remoteTeachings || []).map((t) => ({
+      id: t.id,
+      category: t.categoria || 'Fe',
+      icon: '🎙️',
+      title: t.titulo,
+      readTime: t.autor_nombre ? `Por ${t.autor_nombre}` : 'Ministerio',
+      summary: t.resumen || t.cuerpo?.slice(0, 110) || '',
+      verseRef: t.cita || '',
+      book: t.book,
+      chapter: t.chapter,
+      verse: t.verse,
+      body: String(t.cuerpo || '').split(/\n+/).filter(Boolean),
+      prayerPrompt: t.oracion_sugerida || ''
+    })),
+    ...(data?.teachings || [])
+  ];
   const filtered =
     state.teachingCategory === 'Todas'
       ? all
@@ -1156,7 +1210,44 @@ function switchPrayerTab(tabName) {
     btn.classList.toggle('active', btn.dataset.prayerTab === tabName);
   });
   document.getElementById('prayers-tab-list')?.classList.toggle('hidden', tabName !== 'list');
+  document.getElementById('prayers-tab-church')?.classList.toggle('hidden', tabName !== 'church');
   document.getElementById('prayers-tab-create')?.classList.toggle('hidden', tabName !== 'create');
+  if (tabName === 'church') {
+    renderChurchDevotionals();
+  }
+}
+
+async function renderChurchDevotionals() {
+  const listEl = document.getElementById('church-devotionals-list');
+  if (!listEl) return;
+  listEl.innerHTML = '<div class="loading-box">Cargando devocionales de la iglesia...</div>';
+  try {
+    const items = await fetchSharedDevotionals();
+    listEl.innerHTML = '';
+    if (!items.length) {
+      listEl.innerHTML = '<div class="empty-state">Aún no hay devocionales compartidos. ¡Sé el primero en compartir uno desde «Mis devocionales»!</div>';
+      return;
+    }
+    for (const item of items) {
+      const card = document.createElement('article');
+      card.className = 'prayer-card';
+      const citasLine = (item.citas || []).map((c) => c.ref).join(' · ');
+      card.innerHTML = `
+        <div class="prayer-card-head">
+          <span class="badge badge-accent">Por ${escapeHtml(item.autor_nombre || 'Miembro')}</span>
+          <span class="muted small">${escapeHtml(item.fecha || '')}</span>
+        </div>
+        <h3 class="prayer-card-title">${escapeHtml(item.titulo)}</h3>
+        ${citasLine ? `<div class="muted small">📖 ${escapeHtml(citasLine)}</div>` : ''}
+        ${item.observacion ? `<p class="prayer-card-body"><strong>Observación:</strong> ${escapeHtml(item.observacion)}</p>` : ''}
+        ${item.aplicacion ? `<p class="prayer-card-body"><strong>Aplicación:</strong> ${escapeHtml(item.aplicacion)}</p>` : ''}
+        ${item.oracion ? `<p class="prayer-card-body"><strong>Oración:</strong> ${escapeHtml(item.oracion)}</p>` : ''}
+      `;
+      listEl.appendChild(card);
+    }
+  } catch {
+    listEl.innerHTML = '<div class="empty-state">No se pudieron cargar los devocionales compartidos (verifica tu conexión o las tablas en Supabase).</div>';
+  }
 }
 
 function renderPrayersList() {
@@ -3194,6 +3285,123 @@ function bindEvents() {
   });
 
   // Top bar
+  document.getElementById('btn-top-auth')?.addEventListener('click', () => openModal('modal-auth'));
+  document.getElementById('btn-auth-google')?.addEventListener('click', async () => {
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      showToast(err.message || 'Error al conectar con Google');
+    }
+  });
+  document.getElementById('auth-mode-tabs')?.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.authMode = btn.dataset.authMode;
+      document.getElementById('auth-mode-tabs')?.querySelectorAll('[data-auth-mode]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.authMode === state.authMode);
+      });
+      document.getElementById('auth-name-field')?.classList.toggle('hidden', state.authMode !== 'register');
+      const submitBtn = document.getElementById('btn-auth-submit');
+      if (submitBtn) submitBtn.textContent = state.authMode === 'register' ? 'Crear cuenta' : 'Entrar';
+    });
+  });
+  document.getElementById('auth-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    const nombre = document.getElementById('auth-name')?.value.trim() || '';
+    try {
+      if (state.authMode === 'register') {
+        await signUpWithEmail(email, password, nombre || email.split('@')[0]);
+        showToast('Cuenta creada. Revisa tu correo si pide confirmación.');
+      } else {
+        await signInWithEmail(email, password);
+        showToast('Sesión iniciada');
+      }
+      closeModal('modal-auth');
+    } catch (err) {
+      showToast(err.message || 'Error de autenticación');
+    }
+  });
+  document.getElementById('btn-auth-logout')?.addEventListener('click', async () => {
+    await signOutUser();
+    state.currentUser = null;
+    state.currentProfile = null;
+    updateAuthUI();
+    closeModal('modal-auth');
+    showToast('Sesión cerrada');
+  });
+
+  // Apostle Panel
+  document.getElementById('btn-open-apostle-verse')?.addEventListener('click', () => {
+    document.getElementById('apostle-modal-title').textContent = 'Publicar Versículo del Día';
+    document.getElementById('apostle-verse-form')?.classList.remove('hidden');
+    document.getElementById('apostle-teaching-form')?.classList.add('hidden');
+    openModal('modal-apostle');
+  });
+  document.getElementById('btn-open-apostle-teaching')?.addEventListener('click', () => {
+    document.getElementById('apostle-modal-title').textContent = 'Publicar Enseñanza';
+    document.getElementById('apostle-verse-form')?.classList.add('hidden');
+    document.getElementById('apostle-teaching-form')?.classList.remove('hidden');
+    openModal('modal-apostle');
+  });
+  document.getElementById('apostle-verse-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const refRaw = document.getElementById('apostle-verse-ref').value.trim();
+    const msg = document.getElementById('apostle-verse-msg').value.trim();
+    const parsed = parseDirectReference(refRaw);
+    if (!parsed || !parsed.verse) {
+      showToast('Escribe una cita completa (ej. Filipenses 4:13)');
+      return;
+    }
+    try {
+      const ch = await getChapter(state.prefs.versionA || 'RV1960', parsed.book.id, parsed.chapter);
+      const vObj = ch?.verses?.find((v) => Number(v.verse) === parsed.verse);
+      const saved = await publishDailyVerse({
+        cita: `${parsed.book.nameEs} ${parsed.chapter}:${parsed.verse}`,
+        texto: vObj ? stripStrongAndHtml(vObj.text) : refRaw,
+        book: parsed.book.id,
+        chapter: parsed.chapter,
+        verse: parsed.verse,
+        mensaje_pastoral: msg,
+        autor_id: state.currentUser.id,
+        autor_nombre: state.currentProfile?.nombre || 'Apóstol'
+      });
+      state.remoteDailyVerse = saved;
+      renderHomeView();
+      closeModal('modal-apostle');
+      showToast('Versículo del día publicado');
+    } catch (err) {
+      showToast(err.message || 'No se pudo publicar');
+    }
+  });
+  document.getElementById('apostle-teaching-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cat = document.getElementById('apostle-t-cat').value;
+    const titulo = document.getElementById('apostle-t-title').value.trim();
+    const refRaw = document.getElementById('apostle-t-ref').value.trim();
+    const cuerpo = document.getElementById('apostle-t-body').value.trim();
+    const parsed = refRaw ? parseDirectReference(refRaw) : null;
+    try {
+      const saved = await publishTeaching({
+        categoria: cat,
+        titulo,
+        resumen: cuerpo.slice(0, 120),
+        cuerpo,
+        cita: parsed ? `${parsed.book.nameEs} ${parsed.chapter}${parsed.verse ? `:${parsed.verse}` : ''}` : refRaw,
+        book: parsed?.book?.id || null,
+        chapter: parsed?.chapter || null,
+        verse: parsed?.verse || null,
+        autor_id: state.currentUser.id,
+        autor_nombre: state.currentProfile?.nombre || 'Apóstol'
+      });
+      state.remoteTeachings = [saved, ...(state.remoteTeachings || [])];
+      closeModal('modal-apostle');
+      showToast('Enseñanza publicada para la iglesia');
+    } catch (err) {
+      showToast(err.message || 'No se pudo publicar');
+    }
+  });
+
   document.getElementById('btn-top-home')?.addEventListener('click', () => switchView('home'));
   el['btn-book-picker'].addEventListener('click', openBookPicker);
   el['btn-version-a'].addEventListener('click', () => openVersionPicker('A'));
@@ -3833,16 +4041,82 @@ async function init() {
     searchStrongDictionary,
     getCrossReferencesForVerse,
     parseOsisRef,
+    shareDevotionalToChurch,
     getState: () => state,
     showToast,
     escapeHtml,
-    goToLocation
+    goToLocation,
+    openAuthModal: () => openModal('modal-auth')
   });
   await refreshOfflineAndBookmarks();
+  initSupabaseSessionAndData().catch(() => {});
   renderHomeView();
   await loadCurrentChapter();
   registerServiceWorker();
   syncCatalogInBackground(false).catch(() => { });
+}
+
+function updateAuthUI() {
+  const user = state.currentUser;
+  const profile = state.currentProfile;
+  const topLabel = document.getElementById('label-top-auth');
+  const loggedOut = document.getElementById('auth-logged-out-view');
+  const loggedIn = document.getElementById('auth-logged-in-view');
+  const apostleCard = document.getElementById('apostle-panel-card');
+
+  if (user && profile) {
+    if (topLabel) topLabel.textContent = profile.nombre.split(' ')[0] || 'Cuenta';
+    loggedOut?.classList.add('hidden');
+    loggedIn?.classList.remove('hidden');
+    const nameEl = document.getElementById('auth-user-name');
+    const emailEl = document.getElementById('auth-user-email');
+    const roleEl = document.getElementById('auth-user-role');
+    if (nameEl) nameEl.textContent = profile.nombre;
+    if (emailEl) emailEl.textContent = profile.email || '';
+    if (roleEl) {
+      roleEl.textContent =
+        profile.rol === 'apostol' ? 'Apóstol / Líder' : profile.rol === 'admin' ? 'Administrador' : 'Miembro';
+    }
+    const isLeader = profile.rol === 'apostol' || profile.rol === 'admin';
+    apostleCard?.classList.toggle('hidden', !isLeader);
+  } else {
+    if (topLabel) topLabel.textContent = 'Entrar';
+    loggedOut?.classList.remove('hidden');
+    loggedIn?.classList.add('hidden');
+    apostleCard?.classList.add('hidden');
+  }
+}
+
+async function initSupabaseSessionAndData() {
+  const refreshSession = async () => {
+    try {
+      const { user, profile } = await getCurrentUserAndProfile();
+      state.currentUser = user;
+      state.currentProfile = profile;
+      updateAuthUI();
+    } catch {
+      // ignore offline
+    }
+  };
+
+  await refreshSession();
+  supabase.auth.onAuthStateChange(() => {
+    refreshSession();
+  });
+
+  // Load pastoral daily verse & teachings
+  try {
+    const [dv, teachings] = await Promise.all([fetchLatestDailyVerse(), fetchRemoteTeachings()]);
+    if (dv) {
+      state.remoteDailyVerse = dv;
+      renderHomeView();
+    }
+    if (Array.isArray(teachings)) {
+      state.remoteTeachings = teachings;
+    }
+  } catch {
+    // offline or tables not created yet
+  }
 }
 
 init();

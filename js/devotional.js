@@ -37,10 +37,12 @@ export function initDevotionalModule(deps) {
     searchStrongDictionary,
     getCrossReferencesForVerse,
     parseOsisRef,
+    shareDevotionalToChurch,
     getState,
     showToast,
     escapeHtml,
-    goToLocation
+    goToLocation,
+    openAuthModal
   } = deps;
 
   let draft = loadDraft();
@@ -864,9 +866,33 @@ export function initDevotionalModule(deps) {
         <div class="prayer-card-actions">
           <button type="button" class="chip" data-act="edit">Editar</button>
           <button type="button" class="chip" data-act="copy">Copiar</button>
+          <button type="button" class="chip" data-act="share-church">🤝 Compartir con la iglesia</button>
           <button type="button" class="chip chip-danger" data-act="delete">Eliminar</button>
         </div>
       `;
+      card.querySelector('[data-act="share-church"]')?.addEventListener('click', async () => {
+        const st = getState();
+        if (!st.currentUser) {
+          showToast('Inicia sesión para compartir con la iglesia');
+          openAuthModal?.();
+          return;
+        }
+        try {
+          await shareDevotionalToChurch({
+            user_id: st.currentUser.id,
+            autor_nombre: st.currentProfile?.nombre || 'Miembro',
+            fecha: item.fecha || new Date().toISOString().slice(0, 10),
+            titulo: item.titulo,
+            citas: item.citas || [],
+            observacion: item.observacion || '',
+            aplicacion: item.aplicacion || '',
+            oracion: item.oracion || ''
+          });
+          showToast('Devocional compartido con la iglesia');
+        } catch (err) {
+          showToast(err.message || 'No se pudo compartir');
+        }
+      });
       card.querySelector('[data-act="edit"]')?.addEventListener('click', () => {
         draft = { ...createEmptyDraft(), ...JSON.parse(JSON.stringify(item)) };
         persistDraft();
