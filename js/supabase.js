@@ -20,17 +20,32 @@ export async function getCurrentUserAndProfile() {
   const user = session?.user || null;
   if (!user) return { user: null, profile: null };
 
-  const { data: profile } = await supabase
+  let { data: profile } = await supabase
     .from('perfiles')
     .select('id, nombre, email, rol')
     .eq('id', user.id)
     .maybeSingle();
 
+  const fallbackName =
+    user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'Miembro';
+
+  if (!profile) {
+    const { data: created } = await supabase
+      .from('perfiles')
+      .upsert(
+        { id: user.id, nombre: fallbackName, email: user.email, rol: 'miembro' },
+        { onConflict: 'id' }
+      )
+      .select('id, nombre, email, rol')
+      .maybeSingle();
+    profile = created;
+  }
+
   return {
     user,
     profile: profile || {
       id: user.id,
-      nombre: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Miembro',
+      nombre: fallbackName,
       email: user.email,
       rol: 'miembro'
     }

@@ -16,6 +16,10 @@ create policy "Cualquiera puede ver perfiles"
   on public.perfiles for select
   using (true);
 
+create policy "Usuario crea su propio perfil"
+  on public.perfiles for insert
+  with check (auth.uid() = id);
+
 create policy "Usuario actualiza su propio perfil (sin cambiar rol)"
   on public.perfiles for update
   using (auth.uid() = id)
