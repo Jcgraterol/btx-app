@@ -1,96 +1,188 @@
 {
-  "JHN.3.16": [
-    {
-      "target": "ROM.5.8",
-      "type": "tema",
-      "note": "El amor de Dios demostrado en la entrega de Cristo"
-    },
-    {
-      "target": "1JN.4.9",
-      "type": "paralelo",
-      "note": "Dios envió a su Hijo unigénito para darnos vida"
-    },
-    {
-      "target": "JHN.1.14",
-      "type": "tema",
-      "note": "El Verbo hecho carne, lleno de gracia y de verdad"
-    }
+  "GEN.1.1": [
+    { "target": "JHN.1.1", "type": "paralelo", "note": "En el principio era el Verbo" },
+    { "target": "HEB.11.3", "type": "tema", "note": "Por la fe entendemos haber sido constituido el universo" },
+    { "target": "PSA.19.1", "type": "tema", "note": "Los cielos cuentan la gloria de Dios" }
   ],
-  "ROM.5.8": [
-    {
-      "target": "JHN.3.16",
-      "type": "tema",
-      "note": "Amor de Dios por el mundo"
-    },
-    {
-      "target": "1JN.4.10",
-      "type": "paralelo",
-      "note": "Él nos amó primero y envió a su Hijo en propiciación"
-    }
-  ],
-  "1JN.4.9": [
-    {
-      "target": "JHN.3.16",
-      "type": "paralelo",
-      "note": "Vida eterna por medio de su Hijo unigénito"
-    },
-    {
-      "target": "ROM.8.32",
-      "type": "tema",
-      "note": "No escatimó ni a su propio Hijo"
-    }
+  "GEN.1.27": [
+    { "target": "GEN.2.7", "type": "paralelo", "note": "Formación del hombre a imagen de Dios" },
+    { "target": "COL.3.10", "type": "tema", "note": "Renovados conforme a la imagen del que lo creó" }
   ],
   "GEN.2.24": [
-    {
-      "target": "MAT.19.5",
-      "type": "cita",
-      "note": "Jesús cita este versículo sobre el matrimonio"
-    },
-    {
-      "target": "EPH.5.31",
-      "type": "cita",
-      "note": "Pablo aplica esta unión como figura de Cristo y la iglesia"
-    },
-    {
-      "target": "ECC.4.12",
-      "type": "tema",
-      "note": "Unidad y fortaleza mutua"
-    }
+    { "target": "MAT.19.5", "type": "cita", "note": "Jesús cita este versículo sobre el matrimonio" },
+    { "target": "EPH.5.31", "type": "cita", "note": "Pablo aplica esta unión como figura de Cristo y la iglesia" },
+    { "target": "ECC.4.12", "type": "tema", "note": "Unidad y fortaleza mutua" }
+  ],
+  "JOS.1.9": [
+    { "target": "ISA.41.10", "type": "paralelo", "note": "No temas, porque yo estoy contigo" },
+    { "target": "DEU.31.6", "type": "paralelo", "note": "Esforzaos y cobrad ánimo; no temáis" },
+    { "target": "PHP.4.13", "type": "tema", "note": "Fortaleza en Dios" }
+  ],
+  "PSA.19.1": [
+    { "target": "GEN.1.1", "type": "tema", "note": "La creación anuncia la gloria de Dios" },
+    { "target": "ROM.1.20", "type": "paralelo", "note": "Su eterno poder y deidad se hacen claramente visibles" }
   ],
   "PSA.23.1": [
-    {
-      "target": "JHN.10.11",
-      "type": "paralelo",
-      "note": "Jesús se presenta como el buen pastor"
-    },
-    {
-      "target": "ISA.40.11",
-      "type": "profecia",
-      "note": "Como pastor apacentará su rebaño"
-    }
+    { "target": "JHN.10.11", "type": "paralelo", "note": "Jesús se presenta como el buen pastor" },
+    { "target": "ISA.40.11", "type": "profecia", "note": "Como pastor apacentará su rebaño" }
   ],
-  "PHP.4.13": [
-    {
-      "target": "2CO.12.9",
-      "type": "tema",
-      "note": "El poder de Cristo se perfecciona en la debilidad"
-    },
-    {
-      "target": "ISA.41.10",
-      "type": "paralelo",
-      "note": "Promesa de fortaleza y compañía de Dios"
-    }
+  "PSA.23.4": [
+    { "target": "ISA.41.10", "type": "tema", "note": "No temas, porque yo estoy contigo" },
+    { "target": "PSA.46.1", "type": "paralelo", "note": "Dios es nuestro amparo y fortaleza" }
+  ],
+  "PSA.34.18": [
+    { "target": "MAT.5.4", "type": "paralelo", "note": "Bienaventurados los que lloran" },
+    { "target": "PSA.147.3", "type": "tema", "note": "Él sana a los quebrantados de corazón" }
+  ],
+  "PSA.46.1": [
+    { "target": "PSA.91.2", "type": "paralelo", "note": "Esperanza mía y castillo mío" },
+    { "target": "PRO.18.10", "type": "tema", "note": "Torre fuerte es el nombre de Jehová" }
+  ],
+  "PSA.91.1": [
+    { "target": "PSA.46.1", "type": "paralelo", "note": "Dios es nuestro refugio" },
+    { "target": "PSA.121.7", "type": "tema", "note": "Jehová te guardará de todo mal" }
+  ],
+  "PSA.119.105": [
+    { "target": "PRO.6.23", "type": "paralelo", "note": "El mandamiento es lámpara, y la enseñanza es luz" },
+    { "target": "JHN.8.12", "type": "tema", "note": "Yo soy la luz del mundo" }
+  ],
+  "PRO.3.5": [
+    { "target": "PSA.37.5", "type": "paralelo", "note": "Encomienda a Jehová tu camino, y confía en él" },
+    { "target": "JAS.1.5", "type": "tema", "note": "Pida sabiduría a Dios" },
+    { "target": "JER.17.7", "type": "paralelo", "note": "Bendito el varón que confía en Jehová" }
+  ],
+  "PRO.3.6": [
+    { "target": "PRO.16.3", "type": "paralelo", "note": "Encomienda a Jehová tus obras, y tus pensamientos serán afirmados" },
+    { "target": "PSA.32.8", "type": "tema", "note": "Te haré entender, y te enseñaré el camino" }
+  ],
+  "ECC.4.9": [
+    { "target": "PRO.17.17", "type": "tema", "note": "En todo tiempo ama el amigo" },
+    { "target": "GAL.6.2", "type": "paralelo", "note": "Sobrellevad los unos las cargas de los otros" }
+  ],
+  "ECC.4.12": [
+    { "target": "GEN.2.24", "type": "tema", "note": "Unidad en el matrimonio" },
+    { "target": "MAT.18.20", "type": "tema", "note": "Donde están dos o tres congregados en mi nombre" }
+  ],
+  "ISA.40.31": [
+    { "target": "PHP.4.13", "type": "tema", "note": "Nuevas fuerzas en el Señor" },
+    { "target": "2CO.12.9", "type": "paralelo", "note": "Mi poder se perfecciona en la debilidad" }
   ],
   "ISA.41.10": [
-    {
-      "target": "JOS.1.9",
-      "type": "paralelo",
-      "note": "Esfuérzate y sé valiente; no temas"
-    },
-    {
-      "target": "PHP.4.13",
-      "type": "tema",
-      "note": "Fortaleza en Cristo"
-    }
+    { "target": "JOS.1.9", "type": "paralelo", "note": "Esfuérzate y sé valiente; no temas" },
+    { "target": "PHP.4.13", "type": "tema", "note": "Fortaleza en Cristo" },
+    { "target": "ROM.8.31", "type": "tema", "note": "Si Dios es por nosotros, ¿quién contra nosotros?" }
+  ],
+  "JER.29.11": [
+    { "target": "ROM.8.28", "type": "tema", "note": "Todas las cosas ayudan a bien" },
+    { "target": "PRO.3.5", "type": "tema", "note": "Confiar en los planes de Dios" }
+  ],
+  "MAT.5.4": [
+    { "target": "PSA.34.18", "type": "paralelo", "note": "Cercano está Jehová a los quebrantados de corazón" },
+    { "target": "REV.21.4", "type": "profecia", "note": "Enjugará Dios toda lágrima" }
+  ],
+  "MAT.6.33": [
+    { "target": "PHP.4.19", "type": "tema", "note": "Mi Dios suplirá todo lo que os falta" },
+    { "target": "PSA.37.4", "type": "paralelo", "note": "Deléitate asimismo en Jehová" }
+  ],
+  "MAT.11.28": [
+    { "target": "PSA.55.22", "type": "paralelo", "note": "Echa sobre Jehová tu carga, y él te sustentará" },
+    { "target": "1PE.5.7", "type": "paralelo", "note": "Echando toda vuestra ansiedad sobre él" },
+    { "target": "PHP.4.6", "type": "tema", "note": "Dejar la ansiedad en oración" }
+  ],
+  "JHN.1.1": [
+    { "target": "GEN.1.1", "type": "cita", "note": "En el principio creó Dios" },
+    { "target": "JHN.1.14", "type": "paralelo", "note": "Y aquel Verbo fue hecho carne" },
+    { "target": "COL.1.16", "type": "tema", "note": "En él fueron creadas todas las cosas" }
+  ],
+  "JHN.3.16": [
+    { "target": "ROM.5.8", "type": "tema", "note": "El amor de Dios demostrado en la entrega de Cristo" },
+    { "target": "1JN.4.9", "type": "paralelo", "note": "Dios envió a su Hijo unigénito para darnos vida" },
+    { "target": "JHN.1.14", "type": "tema", "note": "El Verbo hecho carne, lleno de gracia y de verdad" }
+  ],
+  "JHN.10.11": [
+    { "target": "PSA.23.1", "type": "paralelo", "note": "Jehová es mi pastor" },
+    { "target": "1PE.5.4", "type": "tema", "note": "El Príncipe de los pastores" }
+  ],
+  "JHN.14.6": [
+    { "target": "ACT.4.12", "type": "paralelo", "note": "En ningún otro hay salvación" },
+    { "target": "1TI.2.5", "type": "tema", "note": "Un solo mediador entre Dios y los hombres" }
+  ],
+  "ROM.5.8": [
+    { "target": "JHN.3.16", "type": "tema", "note": "Amor de Dios por el mundo" },
+    { "target": "1JN.4.10", "type": "paralelo", "note": "Él nos amó primero y envió a su Hijo en propiciación" }
+  ],
+  "ROM.8.28": [
+    { "target": "JER.29.11", "type": "tema", "note": "Planes de paz y bienestar" },
+    { "target": "GEN.50.20", "type": "paralelo", "note": "Dios lo encaminó a bien" }
+  ],
+  "ROM.8.38": [
+    { "target": "JHN.10.28", "type": "paralelo", "note": "Nadie las arrebatará de mi mano" },
+    { "target": "ISA.54.10", "type": "tema", "note": "No se apartará de ti mi misericordia" }
+  ],
+  "1CO.13.4": [
+    { "target": "COL.3.14", "type": "paralelo", "note": "Vestíos de amor, que es el vínculo perfecto" },
+    { "target": "1JN.4.8", "type": "tema", "note": "Dios es amor" }
+  ],
+  "2CO.12.9": [
+    { "target": "PHP.4.13", "type": "tema", "note": "Todo lo puedo en Cristo que me fortalece" },
+    { "target": "ISA.40.29", "type": "paralelo", "note": "Él da esfuerzo al cansado" }
+  ],
+  "EPH.4.32": [
+    { "target": "COL.3.13", "type": "paralelo", "note": "Soportándoos unos a otros, y perdonándoos" },
+    { "target": "MAT.6.14", "type": "tema", "note": "Perdonar como hemos sido perdonados" }
+  ],
+  "EPH.5.25": [
+    { "target": "COL.3.19", "type": "paralelo", "note": "Maridos, amad a vuestras mujeres" },
+    { "target": "GEN.2.24", "type": "tema", "note": "Unidad en el matrimonio" }
+  ],
+  "PHP.4.4": [
+    { "target": "1TH.5.16", "type": "paralelo", "note": "Estad siempre gozosos" },
+    { "target": "NEH.8.10", "type": "tema", "note": "El gozo de Jehová es vuestra fuerza" }
+  ],
+  "PHP.4.6": [
+    { "target": "1PE.5.7", "type": "paralelo", "note": "Echando toda vuestra ansiedad sobre él" },
+    { "target": "MAT.6.25", "type": "tema", "note": "No os afanéis por vuestra vida" },
+    { "target": "MAT.11.28", "type": "tema", "note": "Descanso para los cargados" }
+  ],
+  "PHP.4.7": [
+    { "target": "JHN.14.27", "type": "paralelo", "note": "La paz os dejo, mi paz os doy" },
+    { "target": "ISA.26.3", "type": "paralelo", "note": "Guardarás en completa paz a aquel cuyo pensamiento en ti persevera" }
+  ],
+  "PHP.4.8": [
+    { "target": "COL.3.2", "type": "paralelo", "note": "Poned la mira en las cosas de arriba" },
+    { "target": "ROM.12.2", "type": "tema", "note": "Renovación de vuestro entendimiento" }
+  ],
+  "PHP.4.13": [
+    { "target": "2CO.12.9", "type": "tema", "note": "El poder de Cristo se perfecciona en la debilidad" },
+    { "target": "ISA.41.10", "type": "paralelo", "note": "Promesa de fortaleza y compañía de Dios" },
+    { "target": "JHN.15.5", "type": "tema", "note": "Separados de mí nada podéis hacer" }
+  ],
+  "PHP.4.19": [
+    { "target": "MAT.6.33", "type": "tema", "note": "Todas estas cosas os serán añadidas" },
+    { "target": "PSA.23.1", "type": "paralelo", "note": "Nada me faltará" }
+  ],
+  "COL.3.23": [
+    { "target": "1CO.10.31", "type": "paralelo", "note": "Hacedlo todo para la gloria de Dios" },
+    { "target": "EPH.6.7", "type": "paralelo", "note": "Sirviendo de buena voluntad, como al Señor" }
+  ],
+  "HEB.11.1": [
+    { "target": "2CO.5.7", "type": "paralelo", "note": "Porque por fe andamos, no por vista" },
+    { "target": "ROM.8.24", "type": "tema", "note": "En esperanza fuimos salvos" }
+  ],
+  "JAS.1.5": [
+    { "target": "PRO.2.6", "type": "paralelo", "note": "Jehová da la sabiduría" },
+    { "target": "PRO.3.5", "type": "tema", "note": "No te apoyes en tu propia prudencia" }
+  ],
+  "1JN.1.9": [
+    { "target": "PRO.28.13", "type": "paralelo", "note": "El que los confiesa y se aparta alcanzará misericordia" },
+    { "target": "PSA.32.5", "type": "paralelo", "note": "Mi pecado te declaré... y tú perdonaste" }
+  ],
+  "1JN.4.9": [
+    { "target": "JHN.3.16", "type": "paralelo", "note": "Vida eterna por medio de su Hijo unigénito" },
+    { "target": "ROM.8.32", "type": "tema", "note": "No escatimó ni a su propio Hijo" }
+  ],
+  "REV.21.4": [
+    { "target": "ISA.25.8", "type": "profecia", "note": "Enjugará Jehová el Señor toda lágrima" },
+    { "target": "MAT.5.4", "type": "tema", "note": "Consuelo para los que lloran" }
   ]
 }
