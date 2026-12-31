@@ -20,11 +20,24 @@ export async function getCurrentUserAndProfile() {
   const user = session?.user || null;
   if (!user) return { user: null, profile: null };
 
-  let { data: profile } = await supabase
+  let { data: profile, error: profErr } = await supabase
     .from('perfiles')
     .select('id, nombre, email, rol')
     .eq('id', user.id)
     .maybeSingle();
+
+  if (profErr) {
+    console.warn('Error leyendo perfil:', profErr.message);
+  }
+
+  if (!profile && user.email) {
+    const { data: byEmail } = await supabase
+      .from('perfiles')
+      .select('id, nombre, email, rol')
+      .eq('email', user.email)
+      .maybeSingle();
+    if (byEmail) profile = byEmail;
+  }
 
   const fallbackName =
     user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'Miembro';
