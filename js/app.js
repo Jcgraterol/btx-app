@@ -759,21 +759,20 @@ function renderChapterVerses() {
           txt.textContent = plain;
         }
         row.append(num, txt);
-        if (versionA === 'RV1960') {
-          const xrefs = getCrossReferencesForVerse(book, chapter, v.verse);
-          if (xrefs.length > 0) {
-            const xBtn = document.createElement('button');
-            xBtn.type = 'button';
-            xBtn.className = 'verse-xref-badge';
-            xBtn.title = `Ver ${xrefs.length} referencias cruzadas`;
-            xBtn.textContent = `🔗${xrefs.length}`;
-            xBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              openVerseActionModal(v.verse, 'study');
-            });
-            row.appendChild(xBtn);
-          }
-        }
+      }
+
+      const xrefs = getCrossReferencesForVerse(book, chapter, v.verse);
+      if (xrefs.length > 0) {
+        const xBtn = document.createElement('button');
+        xBtn.type = 'button';
+        xBtn.className = 'verse-xref-badge';
+        xBtn.title = `Ver ${xrefs.length} referencias cruzadas`;
+        xBtn.textContent = `🔗${xrefs.length}`;
+        xBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openVerseActionModal(v.verse, 'study');
+        });
+        row.appendChild(xBtn);
       }
 
       row.addEventListener('click', () => openVerseActionModal(v.verse));
@@ -806,6 +805,19 @@ function renderChapterVerses() {
       numEl.className = 'compare-verse-num';
       numEl.textContent = `Versículo ${vNum}`;
       head.appendChild(numEl);
+      const cmpXrefs = getCrossReferencesForVerse(book, chapter, vNum);
+      if (cmpXrefs.length > 0) {
+        const xBtn = document.createElement('button');
+        xBtn.type = 'button';
+        xBtn.className = 'verse-xref-badge';
+        xBtn.title = `Ver ${cmpXrefs.length} referencias cruzadas`;
+        xBtn.textContent = `🔗${cmpXrefs.length}`;
+        xBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openVerseActionModal(vNum, 'study');
+        });
+        head.appendChild(xBtn);
+      }
 
       const grid = document.createElement('div');
       grid.className = `compare-grid ${compareLayout === 'parallel' ? 'parallel' : ''}`;
@@ -1713,7 +1725,10 @@ async function openVerseActionModal(verseNum, initialTab = 'simple') {
         });
         list.appendChild(card);
 
-        getChapter('RV1960', target.book.id, target.chapter)
+        const previewVer = ['HEB', 'WLC', 'WLCa', 'DHNT', 'TISCH', 'TR', 'SBLGNT'].includes(versionA)
+          ? 'RV1960'
+          : versionA;
+        getChapter(previewVer, target.book.id, target.chapter)
           .then((ch) => {
             const vFound = ch?.verses?.find((v) => Number(v.verse) === target.verse);
             const txtEl = card.querySelector('.xref-preview-text');
@@ -1726,7 +1741,7 @@ async function openVerseActionModal(verseNum, initialTab = 'simple') {
           })
           .catch(() => {
             const txtEl = card.querySelector('.xref-preview-text');
-            if (txtEl) txtEl.textContent = 'Vista previa disponible al conectar o descargar RV1960.';
+            if (txtEl) txtEl.textContent = `Vista previa disponible al conectar o descargar ${previewVer}.`;
           });
       }
       el['verse-study-refs'].append(lbl, list);
