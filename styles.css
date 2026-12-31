@@ -2894,3 +2894,28 @@ html[data-mode="easy"] .nav-chap-btn {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+/* ---------- PASSWORD VISIBILITY TOGGLE ---------- */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap .modal-search {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.password-eye-btn {
+  position: absolute;
+  right: 8px;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1.05rem;
+  cursor: pointer;
+  padding: 4px;
+  line-height: 1;
+}

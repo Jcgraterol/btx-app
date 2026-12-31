@@ -3286,6 +3286,15 @@ function bindEvents() {
 
   // Top bar
   document.getElementById('btn-top-auth')?.addEventListener('click', () => openModal('modal-auth'));
+  document.getElementById('btn-toggle-auth-pass')?.addEventListener('click', () => {
+    const inp = document.getElementById('auth-password');
+    const btn = document.getElementById('btn-toggle-auth-pass');
+    if (!inp || !btn) return;
+    const isPass = inp.type === 'password';
+    inp.type = isPass ? 'text' : 'password';
+    btn.textContent = isPass ? '🙈' : '👁️';
+    btn.title = isPass ? 'Ocultar contraseña' : 'Mostrar contraseña';
+  });
   document.getElementById('btn-auth-google')?.addEventListener('click', async () => {
     try {
       await signInWithGoogle();

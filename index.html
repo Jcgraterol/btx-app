@@ -983,7 +983,10 @@
           </label>
           <label class="form-field">
             <span>Contraseña</span>
-            <input id="auth-password" type="password" class="modal-search" placeholder="Mínimo 6 caracteres" minlength="6" required />
+            <div class="password-input-wrap">
+              <input id="auth-password" type="password" class="modal-search" placeholder="Mínimo 6 caracteres" minlength="6" required />
+              <button id="btn-toggle-auth-pass" type="button" class="password-eye-btn" aria-label="Mostrar u ocultar contraseña" title="Mostrar contraseña">👁️</button>
+            </div>
           </label>
           <button id="btn-auth-submit" type="submit" class="btn-primary" style="width:100%">Entrar</button>
         </form>
