@@ -3280,7 +3280,13 @@ function bindEvents() {
     switchPrayerTab('list');
   });
   document.getElementById('btn-home-read-daily')?.addEventListener('click', () => {
-    const dv = getDailyVerse();
+    const dv = state.remoteDailyVerse
+      ? {
+          book: state.remoteDailyVerse.book,
+          chapter: state.remoteDailyVerse.chapter,
+          verse: state.remoteDailyVerse.verse
+        }
+      : getDailyVerse();
     goToLocation(dv.book, dv.chapter, dv.verse);
   });
 
