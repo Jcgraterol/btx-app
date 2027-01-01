@@ -6,7 +6,7 @@ create table if not exists public.perfiles (
   id uuid primary key references auth.users(id) on delete cascade,
   nombre text not null default '',
   email text,
-  rol text not null default 'miembro' check (rol in ('miembro', 'apostol', 'admin')),
+  rol text not null default 'miembro' check (rol in ('miembro', 'lider', 'apostol', 'admin')),
   creado_en timestamptz not null default now()
 );
 
@@ -102,12 +102,12 @@ create policy "Todos pueden leer ensenanzas"
   on public.ensenanzas for select
   using (true);
 
-create policy "Solo apostoles o admins crean ensenanzas"
+create policy "Solo apostoles, lideres o admins crean ensenanzas"
   on public.ensenanzas for insert
   with check (
     exists (
       select 1 from public.perfiles p
-      where p.id = auth.uid() and p.rol in ('apostol', 'admin')
+      where p.id = auth.uid() and p.rol in ('apostol', 'lider', 'admin')
     )
   );
 
@@ -122,18 +122,35 @@ create table if not exists public.devocionales_compartidos (
   observacion text default '',
   aplicacion text default '',
   oracion text default '',
+  publicado boolean not null default true,
   creado_en timestamptz not null default now()
 );
 
 alter table public.devocionales_compartidos enable row level security;
 
-create policy "Todos pueden leer devocionales compartidos"
+create policy "Todos ven devocionales publicados y lideres ven todos"
   on public.devocionales_compartidos for select
-  using (true);
+  using (
+    publicado = true
+    or auth.uid() = user_id
+    or exists (
+      select 1 from public.perfiles p
+      where p.id = auth.uid() and p.rol in ('lider', 'apostol', 'admin')
+    )
+  );
 
 create policy "Usuarios autenticados comparten su devocional"
   on public.devocionales_compartidos for insert
   with check (auth.uid() = user_id);
+
+create policy "Autor, lider, apostol o admin puede modificar devocional"
+  on public.devocionales_compartidos for update
+  using (
+    auth.uid() = user_id or exists (
+      select 1 from public.perfiles p
+      where p.id = auth.uid() and p.rol in ('lider', 'apostol', 'admin')
+    )
+  );
 
 create policy "Autor o admin puede eliminar su devocional"
   on public.devocionales_compartidos for delete

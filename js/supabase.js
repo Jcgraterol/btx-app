@@ -163,3 +163,14 @@ export async function shareDevotionalToChurch(payload) {
   if (error) throw error;
   return data;
 }
+
+export async function updateSharedDevotional(id, updates) {
+  const { data, error } = await supabase
+    .from('devocionales_compartidos')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}

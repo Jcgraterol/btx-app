@@ -36,7 +36,8 @@ import {
   fetchRemoteTeachings,
   publishTeaching,
   fetchSharedDevotionals,
-  shareDevotionalToChurch
+  shareDevotionalToChurch,
+  updateSharedDevotional
 } from './supabase.js';
 import { cleanGreekDisplay, hasGreek, isGreekVersion, transliterateGreek } from './greek.js';
 import {
@@ -1232,17 +1233,61 @@ async function renderChurchDevotionals() {
       const card = document.createElement('article');
       card.className = 'prayer-card';
       const citasLine = (item.citas || []).map((c) => c.ref).join(' · ');
+      const canModerate = ['lider', 'apostol', 'admin'].includes(state.currentProfile?.rol || '');
+      const isPublished = item.publicado !== false;
       card.innerHTML = `
         <div class="prayer-card-head">
           <span class="badge badge-accent">Por ${escapeHtml(item.autor_nombre || 'Miembro')}</span>
-          <span class="muted small">${escapeHtml(item.fecha || '')}</span>
+          <div style="display:flex;gap:6px;align-items:center">
+            ${!isPublished ? '<span class="badge">Oculto</span>' : ''}
+            <span class="muted small">${escapeHtml(item.fecha || '')}</span>
+          </div>
         </div>
         <h3 class="prayer-card-title">${escapeHtml(item.titulo)}</h3>
         ${citasLine ? `<div class="muted small">📖 ${escapeHtml(citasLine)}</div>` : ''}
         ${item.observacion ? `<p class="prayer-card-body"><strong>Observación:</strong> ${escapeHtml(item.observacion)}</p>` : ''}
         ${item.aplicacion ? `<p class="prayer-card-body"><strong>Aplicación:</strong> ${escapeHtml(item.aplicacion)}</p>` : ''}
         ${item.oracion ? `<p class="prayer-card-body"><strong>Oración:</strong> ${escapeHtml(item.oracion)}</p>` : ''}
+        ${canModerate ? `
+          <div class="prayer-card-actions">
+            <button type="button" class="chip" data-mod="toggle">${isPublished ? '👁️ Ocultar' : '✅ Publicar'}</button>
+            <button type="button" class="chip" data-mod="edit">✏️ Editar</button>
+          </div>
+        ` : ''}
       `;
+      if (canModerate) {
+        card.querySelector('[data-mod="toggle"]')?.addEventListener('click', async () => {
+          try {
+            await updateSharedDevotional(item.id, { publicado: !isPublished });
+            showToast(!isPublished ? 'Devocional publicado' : 'Devocional ocultado');
+            renderChurchDevotionals();
+          } catch (err) {
+            showToast(err.message || 'No se pudo actualizar');
+          }
+        });
+        card.querySelector('[data-mod="edit"]')?.addEventListener('click', async () => {
+          const newTitle = prompt('Editar título:', item.titulo || '');
+          if (newTitle === null) return;
+          const newObs = prompt('Editar observación:', item.observacion || '');
+          if (newObs === null) return;
+          const newApp = prompt('Editar aplicación:', item.aplicacion || '');
+          if (newApp === null) return;
+          const newPray = prompt('Editar oración:', item.oracion || '');
+          if (newPray === null) return;
+          try {
+            await updateSharedDevotional(item.id, {
+              titulo: newTitle.trim() || item.titulo,
+              observacion: newObs.trim(),
+              aplicacion: newApp.trim(),
+              oracion: newPray.trim()
+            });
+            showToast('Devocional actualizado');
+            renderChurchDevotionals();
+          } catch (err) {
+            showToast(err.message || 'No se pudo editar');
+          }
+        });
+      }
       listEl.appendChild(card);
     }
   } catch {
@@ -4100,10 +4145,23 @@ function updateAuthUI() {
     if (emailEl) emailEl.textContent = profile.email || '';
     if (roleEl) {
       roleEl.textContent =
-        profile.rol === 'apostol' ? 'Apóstol / Líder' : profile.rol === 'admin' ? 'Administrador' : 'Miembro';
+        profile.rol === 'apostol'
+          ? 'Apóstol'
+          : profile.rol === 'lider'
+            ? 'Líder'
+            : profile.rol === 'admin'
+              ? 'Administrador'
+              : 'Miembro';
     }
-    const isLeader = profile.rol === 'apostol' || profile.rol === 'admin';
-    apostleCard?.classList.toggle('hidden', !isLeader);
+    const canEditVerse = profile.rol === 'apostol' || profile.rol === 'admin';
+    const canTeach = canEditVerse || profile.rol === 'lider';
+    apostleCard?.classList.toggle('hidden', !canTeach);
+    document.getElementById('btn-open-apostle-verse')?.classList.toggle('hidden', !canEditVerse);
+    document.getElementById('btn-open-apostle-teaching')?.classList.toggle('hidden', !canTeach);
+    const roleBadge = document.getElementById('apostle-role-badge');
+    if (roleBadge) {
+      roleBadge.textContent = profile.rol === 'lider' ? 'Líder' : profile.rol === 'admin' ? 'Admin' : 'Apóstol';
+    }
   } else {
     if (topLabel) topLabel.textContent = 'Entrar';
     loggedOut?.classList.remove('hidden');
