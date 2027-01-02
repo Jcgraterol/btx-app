@@ -111,6 +111,15 @@ create policy "Solo apostoles, lideres o admins crean ensenanzas"
     )
   );
 
+create policy "Apostoles, lideres o admins eliminan ensenanzas"
+  on public.ensenanzas for delete
+  using (
+    exists (
+      select 1 from public.perfiles p
+      where p.id = auth.uid() and p.rol in ('apostol', 'lider', 'admin')
+    )
+  );
+
 -- 4. Devocionales compartidos con la iglesia (con nombre del autor)
 create table if not exists public.devocionales_compartidos (
   id uuid primary key default gen_random_uuid(),
@@ -152,11 +161,11 @@ create policy "Autor, lider, apostol o admin puede modificar devocional"
     )
   );
 
-create policy "Autor o admin puede eliminar su devocional"
+create policy "Autor, lider, apostol o admin puede eliminar devocional"
   on public.devocionales_compartidos for delete
   using (
     auth.uid() = user_id or exists (
       select 1 from public.perfiles p
-      where p.id = auth.uid() and p.rol = 'admin'
+      where p.id = auth.uid() and p.rol in ('lider', 'apostol', 'admin')
     )
   );

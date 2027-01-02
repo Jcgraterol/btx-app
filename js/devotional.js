@@ -38,6 +38,7 @@ export function initDevotionalModule(deps) {
     getCrossReferencesForVerse,
     parseOsisRef,
     shareDevotionalToChurch,
+    updateSharedDevotional,
     getState,
     showToast,
     escapeHtml,
@@ -47,6 +48,7 @@ export function initDevotionalModule(deps) {
 
   let draft = loadDraft();
   let savedList = loadSavedDevotionals();
+  let isSharing = false;
   let activeCitationPreview = null; // { ref, book, chapter, verseStart, verseEnd, text, version, targetInput }
   let debounceTimer = null;
   let activeDrawerEntry = null; // { term, summary, source }
@@ -855,9 +857,13 @@ export function initDevotionalModule(deps) {
       const card = document.createElement('article');
       card.className = 'prayer-card';
       const citasLine = (item.citas || []).map((c) => c.ref).join(' · ');
+      const isShared = Boolean(item.sharedRemoteId);
       card.innerHTML = `
         <div class="prayer-card-head">
-          <span class="badge badge-accent">Devocional SOAP</span>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span class="badge badge-accent">Devocional SOAP</span>
+            ${isShared ? '<span class="badge badge-ok">✓ Compartido</span>' : ''}
+          </div>
           <span class="muted small">${escapeHtml(item.fecha || '')}</span>
         </div>
         <h3 class="prayer-card-title">${escapeHtml(item.titulo)}</h3>
@@ -866,19 +872,28 @@ export function initDevotionalModule(deps) {
         <div class="prayer-card-actions">
           <button type="button" class="chip" data-act="edit">Editar</button>
           <button type="button" class="chip" data-act="copy">Copiar</button>
-          <button type="button" class="chip" data-act="share-church">🤝 Compartir con la iglesia</button>
+          <button type="button" class="chip" data-act="share-church">${isShared ? '🔄 Actualizar en iglesia' : '🤝 Compartir con la iglesia'}</button>
           <button type="button" class="chip chip-danger" data-act="delete">Eliminar</button>
         </div>
       `;
-      card.querySelector('[data-act="share-church"]')?.addEventListener('click', async () => {
+      const shareBtn = card.querySelector('[data-act="share-church"]');
+      shareBtn?.addEventListener('click', async () => {
+        if (isSharing) {
+          showToast('Ya se está publicando un devocional, espera un momento...');
+          return;
+        }
         const st = getState();
         if (!st.currentUser) {
           showToast('Inicia sesión para compartir con la iglesia');
           openAuthModal?.();
           return;
         }
+        isSharing = true;
+        shareBtn.disabled = true;
+        const prevLabel = shareBtn.textContent;
+        shareBtn.textContent = 'Publicando...';
         try {
-          await shareDevotionalToChurch({
+          const payload = {
             user_id: st.currentUser.id,
             autor_nombre: st.currentProfile?.nombre || 'Miembro',
             fecha: item.fecha || new Date().toISOString().slice(0, 10),
@@ -887,10 +902,39 @@ export function initDevotionalModule(deps) {
             observacion: item.observacion || '',
             aplicacion: item.aplicacion || '',
             oracion: item.oracion || ''
-          });
-          showToast('Devocional compartido con la iglesia');
+          };
+          let result = null;
+          if (item.sharedRemoteId && updateSharedDevotional) {
+            try {
+              result = await updateSharedDevotional(item.sharedRemoteId, {
+                titulo: payload.titulo,
+                fecha: payload.fecha,
+                citas: payload.citas,
+                observacion: payload.observacion,
+                aplicacion: payload.aplicacion,
+                oracion: payload.oracion,
+                autor_nombre: payload.autor_nombre
+              });
+              showToast('Devocional actualizado en la iglesia');
+            } catch {
+              result = null;
+            }
+          }
+          if (!result) {
+            result = await shareDevotionalToChurch(payload);
+            showToast(result._updatedExisting ? 'Devocional actualizado (ya existía)' : 'Devocional compartido con la iglesia');
+          }
+          if (result?.id) {
+            item.sharedRemoteId = result.id;
+            persistSavedDevotionals();
+          }
+          renderSavedDevotionals();
         } catch (err) {
           showToast(err.message || 'No se pudo compartir');
+          shareBtn.disabled = false;
+          shareBtn.textContent = prevLabel;
+        } finally {
+          isSharing = false;
         }
       });
       card.querySelector('[data-act="edit"]')?.addEventListener('click', () => {

@@ -144,6 +144,14 @@ export async function publishTeaching(payload) {
   return data;
 }
 
+export async function deleteRemoteTeaching(id) {
+  const { error } = await supabase
+    .from('ensenanzas')
+    .delete()
+    .eq('id', id);
+  if (error) throw error;
+}
+
 export async function fetchSharedDevotionals() {
   const { data, error } = await supabase
     .from('devocionales_compartidos')
@@ -155,6 +163,31 @@ export async function fetchSharedDevotionals() {
 }
 
 export async function shareDevotionalToChurch(payload) {
+  const { data: existing } = await supabase
+    .from('devocionales_compartidos')
+    .select('id')
+    .eq('user_id', payload.user_id)
+    .eq('titulo', payload.titulo)
+    .eq('fecha', payload.fecha)
+    .maybeSingle();
+
+  if (existing?.id) {
+    const { data: updated, error: upErr } = await supabase
+      .from('devocionales_compartidos')
+      .update({
+        citas: payload.citas,
+        observacion: payload.observacion,
+        aplicacion: payload.aplicacion,
+        oracion: payload.oracion,
+        autor_nombre: payload.autor_nombre
+      })
+      .eq('id', existing.id)
+      .select()
+      .single();
+    if (upErr) throw upErr;
+    return { ...updated, _updatedExisting: true };
+  }
+
   const { data, error } = await supabase
     .from('devocionales_compartidos')
     .insert(payload)
@@ -173,4 +206,12 @@ export async function updateSharedDevotional(id, updates) {
     .single();
   if (error) throw error;
   return data;
+}
+
+export async function deleteSharedDevotional(id) {
+  const { error } = await supabase
+    .from('devocionales_compartidos')
+    .delete()
+    .eq('id', id);
+  if (error) throw error;
 }

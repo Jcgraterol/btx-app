@@ -35,9 +35,11 @@ import {
   publishDailyVerse,
   fetchRemoteTeachings,
   publishTeaching,
+  deleteRemoteTeaching,
   fetchSharedDevotionals,
   shareDevotionalToChurch,
-  updateSharedDevotional
+  updateSharedDevotional,
+  deleteSharedDevotional
 } from './supabase.js';
 import { cleanGreekDisplay, hasGreek, isGreekVersion, transliterateGreek } from './greek.js';
 import {
@@ -1132,6 +1134,7 @@ async function renderTeachingsView() {
   const all = [
     ...(state.remoteTeachings || []).map((t) => ({
       id: t.id,
+      isRemote: true,
       category: t.categoria || 'Fe',
       icon: '🎙️',
       title: t.titulo,
@@ -1203,6 +1206,13 @@ function openTeachingModal(teaching) {
     ${reflectionHtml}
     ${prayerHtml}
   `;
+  const delBtn = document.getElementById('btn-teaching-delete');
+  if (delBtn) {
+    const canDelete = Boolean(
+      teaching.isRemote && ['lider', 'apostol', 'admin'].includes(state.currentProfile?.rol || '')
+    );
+    delBtn.classList.toggle('hidden', !canDelete);
+  }
   openModal('modal-teaching');
 }
 
@@ -1234,6 +1244,7 @@ async function renderChurchDevotionals() {
       card.className = 'prayer-card';
       const citasLine = (item.citas || []).map((c) => c.ref).join(' · ');
       const canModerate = ['lider', 'apostol', 'admin'].includes(state.currentProfile?.rol || '');
+      const canDelete = canModerate || (state.currentUser && item.user_id === state.currentUser.id);
       const isPublished = item.publicado !== false;
       card.innerHTML = `
         <div class="prayer-card-head">
@@ -1248,13 +1259,26 @@ async function renderChurchDevotionals() {
         ${item.observacion ? `<p class="prayer-card-body"><strong>Observación:</strong> ${escapeHtml(item.observacion)}</p>` : ''}
         ${item.aplicacion ? `<p class="prayer-card-body"><strong>Aplicación:</strong> ${escapeHtml(item.aplicacion)}</p>` : ''}
         ${item.oracion ? `<p class="prayer-card-body"><strong>Oración:</strong> ${escapeHtml(item.oracion)}</p>` : ''}
-        ${canModerate ? `
+        ${canModerate || canDelete ? `
           <div class="prayer-card-actions">
-            <button type="button" class="chip" data-mod="toggle">${isPublished ? '👁️ Ocultar' : '✅ Publicar'}</button>
-            <button type="button" class="chip" data-mod="edit">✏️ Editar</button>
+            ${canModerate ? `<button type="button" class="chip" data-mod="toggle">${isPublished ? '👁️ Ocultar' : '✅ Publicar'}</button>` : ''}
+            ${canModerate ? '<button type="button" class="chip" data-mod="edit">✏️ Editar</button>' : ''}
+            ${canDelete ? '<button type="button" class="chip chip-danger" data-mod="delete">🗑️ Eliminar</button>' : ''}
           </div>
         ` : ''}
       `;
+      if (canDelete) {
+        card.querySelector('[data-mod="delete"]')?.addEventListener('click', async () => {
+          if (!confirm(`¿Eliminar el devocional "${item.titulo}"?`)) return;
+          try {
+            await deleteSharedDevotional(item.id);
+            showToast('Devocional eliminado');
+            renderChurchDevotionals();
+          } catch (err) {
+            showToast(err.message || 'No se pudo eliminar');
+          }
+        });
+      }
       if (canModerate) {
         card.querySelector('[data-mod="toggle"]')?.addEventListener('click', async () => {
           try {
@@ -3298,6 +3322,20 @@ function bindEvents() {
       goToLocation(t.book, t.chapter, t.verse || null);
     }
   });
+  document.getElementById('btn-teaching-delete')?.addEventListener('click', async () => {
+    const t = state.selectedTeaching;
+    if (!t || !t.isRemote) return;
+    if (!confirm(`¿Eliminar la enseñanza "${t.title}"?`)) return;
+    try {
+      await deleteRemoteTeaching(t.id);
+      state.remoteTeachings = (state.remoteTeachings || []).filter((x) => x.id !== t.id);
+      closeModal('modal-teaching');
+      renderTeachingsView();
+      showToast('Enseñanza eliminada');
+    } catch (err) {
+      showToast(err.message || 'No se pudo eliminar');
+    }
+  });
   document.getElementById('btn-teaching-create-prayer')?.addEventListener('click', () => {
     const t = state.selectedTeaching;
     closeModal('modal-teaching');
@@ -4112,6 +4150,7 @@ async function init() {
     getCrossReferencesForVerse,
     parseOsisRef,
     shareDevotionalToChurch,
+    updateSharedDevotional,
     getState: () => state,
     showToast,
     escapeHtml,
