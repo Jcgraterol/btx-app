@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biblia-pwa-v20';
+const CACHE_NAME = 'biblia-pwa-v21';
 const APP_SHELL = [
   './',
   './index.html',

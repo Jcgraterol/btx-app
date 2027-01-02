@@ -102,3 +102,14 @@ export function normalizeText(str) {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[\u0591-\u05c7]/g, '');
 }
+
+export function matchGlossaryTerms(text, glossary) {
+  if (!text || !Array.isArray(glossary) || !glossary.length) return [];
+  const norm = normalizeText(text);
+  return glossary.filter((item) =>
+    (item.aliases || [item.term]).some((alias) => {
+      const normAlias = normalizeText(alias);
+      return new RegExp(`(^|[^a-z0-9])${normAlias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'i').test(norm);
+    })
+  );
+}

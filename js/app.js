@@ -1,4 +1,4 @@
-import { BIBLE_BOOKS, DEFAULT_VERSIONS, getBookById, normalizeText } from './books.js';
+import { BIBLE_BOOKS, DEFAULT_VERSIONS, getBookById, matchGlossaryTerms, normalizeText } from './books.js';
 import {
   clearStrongsLexicon,
   deleteFullTranslation,
@@ -57,7 +57,6 @@ const PREV_PREFS_KEY = 'btx_biblia_prefs_v1';
 const CATALOG_CACHE_KEY = 'btx_biblia_catalog_v1';
 const STRONG_FAVS_KEY = 'btx_strong_favs_v1';
 const STRONG_RECENT_KEY = 'btx_strong_recent_v1';
-const PRAYERS_KEY = 'btx_prayers_v1';
 const HIGHLIGHTS_KEY = 'btx_verse_highlights_v1';
 
 function loadHighlights() {
@@ -75,51 +74,6 @@ function saveHighlights() {
     localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify(Object.fromEntries(state.highlights)));
   } catch {
     // ignore storage errors
-  }
-}
-
-const PRAYER_TEMPLATES = {
-  gracias: {
-    type: 'Agradecimiento',
-    title: 'Gracias por hoy',
-    verseRef: 'Salmos 107:1',
-    body: 'Señor, hoy te doy gracias por:\n- \n- \n\nGracias por acompañarme y cuidar de mí.'
-  },
-  paz: {
-    type: 'Oración',
-    title: 'Oración por paz',
-    verseRef: 'Filipenses 4:6-7',
-    body: 'Padre, hoy siento preocupación por...\n\nEntrego esto en tus manos y te pido tu paz y sabiduría para dar el siguiente paso.'
-  },
-  familia: {
-    type: 'Petición',
-    title: 'Oración por mi familia',
-    verseRef: 'Josué 24:15',
-    body: 'Señor, te pido que bendigas, protejas y unas a mi familia.\nAyúdanos a escucharnos con paciencia y amarnos cada día.'
-  },
-  devocional: {
-    type: 'Devocional',
-    title: 'Mi devocional de hoy',
-    verseRef: '',
-    body: '¿Qué leí hoy?\n\n¿Qué me enseña sobre Dios?\n\n¿Cómo puedo aplicarlo hoy?\n\nMi oración:'
-  }
-};
-
-function loadPrayers() {
-  try {
-    const raw = localStorage.getItem(PRAYERS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function savePrayers() {
-  try {
-    localStorage.setItem(PRAYERS_KEY, JSON.stringify(state.prayers));
-  } catch {
-    // ignore quota errors
   }
 }
 
@@ -170,8 +124,6 @@ const state = {
   teachingsData: null,
   teachingCategory: 'Todas',
   selectedTeaching: null,
-  prayers: loadPrayers(),
-  prayerFilter: 'Todas',
   currentUser: null,
   currentProfile: null,
   authMode: 'login',
@@ -254,7 +206,7 @@ function pushRecentStrong(id) {
 function cacheDom() {
   const ids = [
     'btn-book-picker', 'current-ref-label', 'btn-version-a', 'label-version-a',
-    'btn-version-b', 'label-version-b', 'btn-reading-mode', 'label-reading-mode',
+    'btn-version-b', 'label-version-b', 'btn-reading-mode',
     'btn-compare-toggle', 'btn-settings',
     'status-banner', 'main-scroll', 'chapter-testament-badge', 'chapter-title',
     'chapter-summary-box', 'chapter-summary-text',
@@ -832,19 +784,8 @@ function renderChapterVerses() {
         row.append(num, txt);
       }
 
-      const xrefs = getCrossReferencesForVerse(book, chapter, v.verse);
-      if (xrefs.length > 0) {
-        const xBtn = document.createElement('button');
-        xBtn.type = 'button';
-        xBtn.className = 'verse-xref-badge';
-        xBtn.title = `Ver ${xrefs.length} referencias cruzadas`;
-        xBtn.textContent = `🔗${xrefs.length}`;
-        xBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openVerseActionModal(v.verse, 'study');
-        });
-        row.appendChild(xBtn);
-      }
+      const xBtn = createCrossRefBadge(book, chapter, v.verse);
+      if (xBtn) row.appendChild(xBtn);
 
       row.addEventListener('click', () => openVerseActionModal(v.verse));
       frag.appendChild(row);
@@ -876,19 +817,8 @@ function renderChapterVerses() {
       numEl.className = 'compare-verse-num';
       numEl.textContent = `Versículo ${vNum}`;
       head.appendChild(numEl);
-      const cmpXrefs = getCrossReferencesForVerse(book, chapter, vNum);
-      if (cmpXrefs.length > 0) {
-        const xBtn = document.createElement('button');
-        xBtn.type = 'button';
-        xBtn.className = 'verse-xref-badge';
-        xBtn.title = `Ver ${cmpXrefs.length} referencias cruzadas`;
-        xBtn.textContent = `🔗${cmpXrefs.length}`;
-        xBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openVerseActionModal(vNum, 'study');
-        });
-        head.appendChild(xBtn);
-      }
+      const cmpXBtn = createCrossRefBadge(book, chapter, vNum);
+      if (cmpXBtn) head.appendChild(cmpXBtn);
 
       const grid = document.createElement('div');
       grid.className = `compare-grid ${compareLayout === 'parallel' ? 'parallel' : ''}`;
@@ -1319,189 +1249,6 @@ async function renderChurchDevotionals() {
   }
 }
 
-function renderPrayersList() {
-  const listEl = document.getElementById('prayers-list');
-  if (!listEl) return;
-
-  document.getElementById('prayers-filter-tabs')?.querySelectorAll('[data-prayer-filter]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.prayerFilter === state.prayerFilter);
-  });
-
-  const filtered =
-    state.prayerFilter === 'Todas'
-      ? state.prayers
-      : state.prayers.filter((p) => p.type === state.prayerFilter);
-
-  listEl.innerHTML = '';
-  if (!filtered.length) {
-    listEl.innerHTML = `
-      <div class="empty-state">
-        <p style="margin:0 0 8px">Aún no tienes oraciones ni devocionales${state.prayerFilter !== 'Todas' ? ` en «${escapeHtml(state.prayerFilter)}»` : ''}.</p>
-        <button type="button" class="btn-primary" id="btn-empty-create-prayer">Crear mi primera oración</button>
-      </div>
-    `;
-    document.getElementById('btn-empty-create-prayer')?.addEventListener('click', () => {
-      resetPrayerForm();
-      switchPrayerTab('create');
-    });
-    return;
-  }
-
-  for (const p of filtered) {
-    const card = document.createElement('article');
-    card.className = `prayer-card${p.answered ? ' is-answered' : ''}`;
-    const dateStr = new Intl.DateTimeFormat('es-ES', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric'
-    }).format(new Date(p.updatedAt || p.createdAt || Date.now()));
-
-    card.innerHTML = `
-      <div class="prayer-card-head">
-        <span class="badge ${p.answered ? 'badge-ok' : 'badge-accent'}">${escapeHtml(p.answered ? `${p.type} · Respondida` : p.type)}</span>
-        <span class="muted small">${escapeHtml(dateStr)}</span>
-      </div>
-      <h3 class="prayer-card-title">${escapeHtml(p.title)}</h3>
-      ${p.verseRef ? `<button type="button" class="prayer-verse-chip">${escapeHtml(p.verseRef)} →</button>` : ''}
-      <p class="prayer-card-body">${escapeHtml(p.body)}</p>
-      <div class="prayer-card-actions">
-        <button type="button" class="chip" data-act="answered">${p.answered ? '↩ Reabrir' : '✓ Respondida'}</button>
-        <button type="button" class="chip" data-act="edit">Editar</button>
-        <button type="button" class="chip" data-act="copy">Copiar</button>
-        <button type="button" class="chip" data-act="share">Compartir</button>
-        <button type="button" class="chip chip-danger" data-act="delete">Eliminar</button>
-      </div>
-    `;
-
-    card.querySelector('.prayer-verse-chip')?.addEventListener('click', () => {
-      const parsed = parseDirectReference(p.verseRef.split('-')[0]);
-      if (parsed) {
-        goToLocation(parsed.book.id, parsed.chapter, parsed.verse);
-      } else {
-        showToast('Referencia no reconocida');
-      }
-    });
-    card.querySelector('[data-act="answered"]')?.addEventListener('click', () => {
-      p.answered = !p.answered;
-      p.updatedAt = Date.now();
-      savePrayers();
-      renderPrayersList();
-    });
-    card.querySelector('[data-act="edit"]')?.addEventListener('click', () => startEditPrayer(p));
-    card.querySelector('[data-act="copy"]')?.addEventListener('click', async () => {
-      const text = `${p.title}${p.verseRef ? ` (${p.verseRef})` : ''}\n\n${p.body}`;
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast('Oración copiada');
-      } catch {
-        showToast('No se pudo copiar');
-      }
-    });
-    card.querySelector('[data-act="share"]')?.addEventListener('click', async () => {
-      const text = `${p.title}${p.verseRef ? ` (${p.verseRef})` : ''}\n\n${p.body}`;
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: p.title, text });
-        } catch {
-          // cancelled
-        }
-      } else {
-        try {
-          await navigator.clipboard.writeText(text);
-          showToast('Texto copiado para compartir');
-        } catch {
-          showToast('No se pudo compartir');
-        }
-      }
-    });
-    card.querySelector('[data-act="delete"]')?.addEventListener('click', () => {
-      state.prayers = state.prayers.filter((x) => x.id !== p.id);
-      savePrayers();
-      renderPrayersList();
-      showToast('Eliminado');
-    });
-
-    listEl.appendChild(card);
-  }
-}
-
-function resetPrayerForm() {
-  const editEl = document.getElementById('prayer-edit-id');
-  const typeEl = document.getElementById('prayer-type');
-  const titleEl = document.getElementById('prayer-title');
-  const verseEl = document.getElementById('prayer-verse-ref');
-  const bodyEl = document.getElementById('prayer-body');
-  const cancelBtn = document.getElementById('btn-prayer-cancel');
-  const saveBtn = document.getElementById('btn-prayer-save');
-  if (editEl) editEl.value = '';
-  if (typeEl) typeEl.value = 'Oración';
-  if (titleEl) titleEl.value = '';
-  if (verseEl) verseEl.value = '';
-  if (bodyEl) bodyEl.value = '';
-  if (cancelBtn) cancelBtn.classList.add('hidden');
-  if (saveBtn) saveBtn.textContent = 'Guardar';
-}
-
-function startEditPrayer(p) {
-  document.getElementById('prayer-edit-id').value = p.id;
-  document.getElementById('prayer-type').value = p.type || 'Oración';
-  document.getElementById('prayer-title').value = p.title || '';
-  document.getElementById('prayer-verse-ref').value = p.verseRef || '';
-  document.getElementById('prayer-body').value = p.body || '';
-  document.getElementById('btn-prayer-cancel').classList.remove('hidden');
-  document.getElementById('btn-prayer-save').textContent = 'Actualizar';
-  switchPrayerTab('create');
-}
-
-function applyPrayerTemplate(tplKey) {
-  const tpl = PRAYER_TEMPLATES[tplKey];
-  if (!tpl) return;
-  document.getElementById('prayer-type').value = tpl.type;
-  document.getElementById('prayer-title').value = tpl.title;
-  document.getElementById('prayer-verse-ref').value = tpl.verseRef;
-  document.getElementById('prayer-body').value = tpl.body;
-}
-
-function handlePrayerSubmit(event) {
-  event.preventDefault();
-  const editId = document.getElementById('prayer-edit-id').value.trim();
-  const type = document.getElementById('prayer-type').value;
-  const title = document.getElementById('prayer-title').value.trim();
-  const verseRef = document.getElementById('prayer-verse-ref').value.trim();
-  const body = document.getElementById('prayer-body').value.trim();
-  if (!title || !body) return;
-
-  if (editId) {
-    const existing = state.prayers.find((x) => x.id === editId);
-    if (existing) {
-      existing.type = type;
-      existing.title = title;
-      existing.verseRef = verseRef;
-      existing.body = body;
-      existing.updatedAt = Date.now();
-    }
-    showToast('Oración actualizada');
-  } else {
-    state.prayers.unshift({
-      id: `pr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      type,
-      title,
-      verseRef,
-      body,
-      answered: false,
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    });
-    showToast('Oración guardada');
-  }
-
-  savePrayers();
-  resetPrayerForm();
-  state.prayerFilter = 'Todas';
-  switchPrayerTab('list');
-  renderPrayersList();
-}
-
 function switchView(viewName) {
   state.activeView = viewName;
   document.querySelectorAll('.view').forEach((v) => {
@@ -1795,6 +1542,39 @@ function updateCrossRefBackBar() {
   if (label) label.textContent = `Desde ${last.label}`;
 }
 
+function createCrossRefBadge(bookId, chapter, verseNum) {
+  const xrefs = getCrossReferencesForVerse(bookId, chapter, verseNum);
+  if (!xrefs.length) return null;
+  const xBtn = document.createElement('button');
+  xBtn.type = 'button';
+  xBtn.className = 'verse-xref-badge';
+  xBtn.title = `Ver ${xrefs.length} referencias cruzadas`;
+  xBtn.textContent = `🔗${xrefs.length}`;
+  xBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openVerseActionModal(verseNum, 'study');
+  });
+  return xBtn;
+}
+
+function hydrateCrossRefPreview(txtEl, version, bookId, chapter, verse) {
+  if (!txtEl) return;
+  const previewVer = ['HEB', 'WLC', 'WLCa', 'DHNT', 'TISCH', 'TR', 'SBLGNT'].includes(version)
+    ? 'RV1960'
+    : version || 'RV1960';
+  getChapter(previewVer, bookId, chapter)
+    .then((ch) => {
+      const vFound = ch?.verses?.find((v) => Number(v.verse) === Number(verse));
+      txtEl.textContent = vFound
+        ? stripStrongAndHtml(vFound.text)
+        : 'Texto no disponible sin conexión.';
+      txtEl.classList.remove('muted');
+    })
+    .catch(() => {
+      txtEl.textContent = `Vista previa disponible al conectar o descargar ${previewVer}.`;
+    });
+}
+
 function navigateToCrossReference(targetBookId, targetChapter, targetVerse, originVerse) {
   const originBook = getBookById(state.prefs.book);
   state.crossRefHistory.push({
@@ -1882,14 +1662,7 @@ async function openVerseActionModal(verseNum, initialTab = 'simple') {
   }
 
   if (el['verse-keywords-body']) {
-    const normPlain = normalizeText(plainA);
-    const glossary = state.beginnerData?.glossary || [];
-    const matched = glossary.filter((item) =>
-      (item.aliases || [item.term]).some((alias) => {
-        const normAlias = normalizeText(alias);
-        return new RegExp(`(^|[^a-z0-9])${normAlias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'i').test(normPlain);
-      })
-    );
+    const matched = matchGlossaryTerms(plainA, state.beginnerData?.glossary);
     el['verse-keywords-body'].innerHTML = '';
     if (matched.length > 0) {
       for (const item of matched) {
@@ -1935,24 +1708,13 @@ async function openVerseActionModal(verseNum, initialTab = 'simple') {
         });
         list.appendChild(card);
 
-        const previewVer = ['HEB', 'WLC', 'WLCa', 'DHNT', 'TISCH', 'TR', 'SBLGNT'].includes(versionA)
-          ? 'RV1960'
-          : versionA;
-        getChapter(previewVer, target.book.id, target.chapter)
-          .then((ch) => {
-            const vFound = ch?.verses?.find((v) => Number(v.verse) === target.verse);
-            const txtEl = card.querySelector('.xref-preview-text');
-            if (txtEl) {
-              txtEl.textContent = vFound
-                ? stripStrongAndHtml(vFound.text)
-                : 'Texto no disponible sin conexión.';
-              txtEl.classList.remove('muted');
-            }
-          })
-          .catch(() => {
-            const txtEl = card.querySelector('.xref-preview-text');
-            if (txtEl) txtEl.textContent = `Vista previa disponible al conectar o descargar ${previewVer}.`;
-          });
+        hydrateCrossRefPreview(
+          card.querySelector('.xref-preview-text'),
+          versionA,
+          target.book.id,
+          target.chapter,
+          target.verse
+        );
       }
       el['verse-study-refs'].append(lbl, list);
     } else if (note?.refs?.length) {
@@ -3348,20 +3110,6 @@ function bindEvents() {
   document.getElementById('prayers-view-tabs')?.querySelectorAll('[data-prayer-tab]').forEach((btn) => {
     btn.addEventListener('click', () => switchPrayerTab(btn.dataset.prayerTab));
   });
-  document.getElementById('prayers-filter-tabs')?.querySelectorAll('[data-prayer-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.prayerFilter = btn.dataset.prayerFilter;
-      renderPrayersList();
-    });
-  });
-  document.querySelectorAll('[data-prayer-tpl]').forEach((btn) => {
-    btn.addEventListener('click', () => applyPrayerTemplate(btn.dataset.prayerTpl));
-  });
-  document.getElementById('prayer-form')?.addEventListener('submit', handlePrayerSubmit);
-  document.getElementById('btn-prayer-cancel')?.addEventListener('click', () => {
-    resetPrayerForm();
-    switchPrayerTab('list');
-  });
   document.getElementById('btn-home-read-daily')?.addEventListener('click', () => {
     const dv = state.remoteDailyVerse
       ? {
@@ -4144,11 +3892,13 @@ async function init() {
     BIBLE_BOOKS,
     getBookById,
     normalizeText,
+    matchGlossaryTerms,
     stripStrongAndHtml,
     getChapter,
     searchStrongDictionary,
     getCrossReferencesForVerse,
     parseOsisRef,
+    hydrateCrossRefPreview,
     shareDevotionalToChurch,
     updateSharedDevotional,
     getState: () => state,

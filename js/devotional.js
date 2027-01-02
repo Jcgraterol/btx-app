@@ -32,11 +32,13 @@ export function initDevotionalModule(deps) {
     BIBLE_BOOKS,
     getBookById,
     normalizeText,
+    matchGlossaryTerms,
     stripStrongAndHtml,
     getChapter,
     searchStrongDictionary,
     getCrossReferencesForVerse,
     parseOsisRef,
+    hydrateCrossRefPreview,
     shareDevotionalToChurch,
     updateSharedDevotional,
     getState,
@@ -353,21 +355,13 @@ export function initDevotionalModule(deps) {
 
             list.appendChild(item);
 
-            getChapter('RV1960', target.book.id, target.chapter)
-              .then((ch) => {
-                const vFound = ch?.verses?.find((v) => Number(v.verse) === target.verse);
-                const txtEl = item.querySelector('.xref-preview-text');
-                if (txtEl) {
-                  txtEl.textContent = vFound
-                    ? stripStrongAndHtml(vFound.text)
-                    : 'Texto no disponible sin conexión.';
-                  txtEl.classList.remove('muted');
-                }
-              })
-              .catch(() => {
-                const txtEl = item.querySelector('.xref-preview-text');
-                if (txtEl) txtEl.textContent = 'Vista previa disponible al conectar o descargar RV1960.';
-              });
+            hydrateCrossRefPreview?.(
+              item.querySelector('.xref-preview-text'),
+              'RV1960',
+              target.book.id,
+              target.chapter,
+              target.verse
+            );
           }
           xrefsWrap.appendChild(list);
         };
@@ -398,13 +392,8 @@ export function initDevotionalModule(deps) {
     const glossary = state.beginnerData?.glossary || [];
     if (!draft.citas.length || !glossary.length) return;
 
-    const fullText = normalizeText(draft.citas.map((c) => c.text).join(' '));
-    const matches = glossary.filter((item) =>
-      (item.aliases || [item.term]).some((alias) => {
-        const normAlias = normalizeText(alias);
-        return new RegExp(`(^|[^a-z0-9])${normAlias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'i').test(fullText);
-      })
-    );
+    const fullText = draft.citas.map((c) => c.text).join(' ');
+    const matches = matchGlossaryTerms ? matchGlossaryTerms(fullText, glossary) : [];
 
     if (!matches.length) return;
 
