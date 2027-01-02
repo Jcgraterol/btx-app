@@ -570,15 +570,33 @@ function createVerseContentFragment(rawText, bookId = state.prefs.book) {
   return frag;
 }
 
-async function loadCurrentChapter() {
+function getFirstVisibleVerseNumber() {
+  const container = el['reader-container'];
+  const scroller = el['main-scroll'];
+  if (!container || !scroller) return null;
+  const topEdge = scroller.getBoundingClientRect().top + 12;
+  const items = container.querySelectorAll('[data-verse]');
+  for (const item of items) {
+    const rect = item.getBoundingClientRect();
+    if (rect.bottom > topEdge) {
+      return Number(item.dataset.verse) || null;
+    }
+  }
+  return null;
+}
+
+async function loadCurrentChapter({ resetScroll = false, preserveVerse = false } = {}) {
   const { book, chapter, versionA, versionB, compareMode } = state.prefs;
   const bookObj = getBookById(book);
+  const anchorVerse = preserveVerse ? getFirstVisibleVerseNumber() : null;
   updateHeaderLabels();
 
   el['btn-prev-chapter'].disabled = book === 1 && chapter === 1;
   el['btn-next-chapter'].disabled = book === 66 && chapter === bookObj.chapters;
 
-  el['reader-container'].innerHTML = '<div class="loading-box">Cargando capítulo...</div>';
+  if (!preserveVerse) {
+    el['reader-container'].innerHTML = '<div class="loading-box">Cargando capítulo...</div>';
+  }
   state.activeChapterBError = '';
 
   try {
@@ -607,7 +625,7 @@ async function loadCurrentChapter() {
     };
     el['chapter-source-tag'].textContent = sourceNames[resA.source] || 'Listo';
 
-    renderChapterVerses();
+    renderChapterVerses({ resetScroll, anchorVerse });
   } catch (err) {
     state.activeChapterA = [];
     state.activeChapterB = [];
@@ -689,9 +707,10 @@ function renderChapterSummary(book, chapter) {
   box.classList.remove('hidden');
 }
 
-function renderChapterVerses() {
+function renderChapterVerses({ resetScroll = false, anchorVerse = null } = {}) {
   const { book, chapter, versionA, versionB, compareMode, compareLayout, readingMode = 'easy' } = state.prefs;
   const isEasy = readingMode === 'easy';
+  const prevScrollTop = el['main-scroll'] ? el['main-scroll'].scrollTop : 0;
   const container = el['reader-container'];
   container.innerHTML = '';
   renderBookIntroCard(book, chapter);
@@ -863,8 +882,15 @@ function renderChapterVerses() {
       setTimeout(() => target.classList.remove('flash'), 2400);
     }
     state.pendingHighlightVerse = null;
-  } else {
+  } else if (anchorVerse) {
+    const anchorEl = container.querySelector(`[data-verse="${anchorVerse}"]`);
+    if (anchorEl) {
+      anchorEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+  } else if (resetScroll) {
     el['main-scroll'].scrollTop = 0;
+  } else if (el['main-scroll']) {
+    el['main-scroll'].scrollTop = prevScrollTop;
   }
 }
 
@@ -876,7 +902,7 @@ function goToLocation(bookId, chapter, highlightVerse = null) {
   state.pendingHighlightVerse = highlightVerse;
   savePrefs();
   switchView('read');
-  loadCurrentChapter();
+  loadCurrentChapter({ resetScroll: !highlightVerse });
 }
 
 function navigateChapter(delta) {
@@ -1478,7 +1504,7 @@ function renderVersionPickerList() {
       }
       savePrefs();
       closeModal('modal-version');
-      loadCurrentChapter();
+      loadCurrentChapter({ preserveVerse: true });
     });
     list.appendChild(btn);
   }
@@ -3266,7 +3292,7 @@ function bindEvents() {
     state.prefs.compareMode = !state.prefs.compareMode;
     savePrefs();
     applyAppearance();
-    loadCurrentChapter();
+    loadCurrentChapter({ preserveVerse: true });
   });
   document.getElementById('btn-crossref-back')?.addEventListener('click', () => {
     const prev = state.crossRefHistory.pop();
@@ -3307,16 +3333,18 @@ function bindEvents() {
 
   // Compare layout & toggles
   el['btn-layout-stacked'].addEventListener('click', () => {
+    const anchorVerse = getFirstVisibleVerseNumber();
     state.prefs.compareLayout = 'stacked';
     savePrefs();
     applyAppearance();
-    renderChapterVerses();
+    renderChapterVerses({ anchorVerse });
   });
   el['btn-layout-parallel'].addEventListener('click', () => {
+    const anchorVerse = getFirstVisibleVerseNumber();
     state.prefs.compareLayout = 'parallel';
     savePrefs();
     applyAppearance();
-    renderChapterVerses();
+    renderChapterVerses({ anchorVerse });
   });
   el['btn-toggle-translit'].addEventListener('click', () => {
     state.prefs.showTranslit = !state.prefs.showTranslit;
@@ -3910,7 +3938,7 @@ async function init() {
   await refreshOfflineAndBookmarks();
   initSupabaseSessionAndData().catch(() => {});
   renderHomeView();
-  await loadCurrentChapter();
+  await loadCurrentChapter({ resetScroll: true });
   registerServiceWorker();
   syncCatalogInBackground(false).catch(() => { });
 }
